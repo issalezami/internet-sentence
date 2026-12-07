@@ -9,7 +9,7 @@ export interface Env {
   // Text variables (Cloudflare → Settings → Variables). Public: they reach the browser.
   PADDLE_ENV?: string; // "sandbox" | "production"
   PADDLE_CLIENT_TOKEN?: string;
-  PADDLE_PRICE_1?: string;
+  PADDLE_PRICE_2?: string;
   PADDLE_PRICE_5?: string;
   PADDLE_PRICE_10?: string;
   // Secrets (Cloudflare → Settings → Variables → type Secret).
@@ -18,7 +18,8 @@ export interface Env {
   IP_SALT?: string;
 }
 
-const TIERS: Record<number, { cents: number }> = { 1: { cents: 100 }, 5: { cents: 500 }, 10: { cents: 1000 } };
+// Tier = the price in US dollars. The cheapest word is $2 so Paddle's fixed 50¢ fee does not eat half of it.
+const TIERS: Record<number, { cents: number }> = { 2: { cents: 200 }, 5: { cents: 500 }, 10: { cents: 1000 } };
 const MAX_ORDERS_PER_10_MIN = 20;
 const REGIONS = new Set(
   'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ')
@@ -92,7 +93,7 @@ function parseWordInput(raw: unknown): WordInput {
 }
 
 function priceFor(env: Env, tier: number): string | undefined {
-  return ({ 1: env.PADDLE_PRICE_1, 5: env.PADDLE_PRICE_5, 10: env.PADDLE_PRICE_10 } as Record<number, string | undefined>)[tier];
+  return ({ 2: env.PADDLE_PRICE_2, 5: env.PADDLE_PRICE_5, 10: env.PADDLE_PRICE_10 } as Record<number, string | undefined>)[tier];
 }
 
 // ───────────── the sentence ─────────────
@@ -170,7 +171,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return json({
       paddleEnv: env.PADDLE_ENV === 'production' ? 'production' : 'sandbox',
       paddleToken: env.PADDLE_CLIENT_TOKEN ?? null,
-      prices: { 1: env.PADDLE_PRICE_1 ?? null, 5: env.PADDLE_PRICE_5 ?? null, 10: env.PADDLE_PRICE_10 ?? null },
+      prices: { 2: env.PADDLE_PRICE_2 ?? null, 5: env.PADDLE_PRICE_5 ?? null, 10: env.PADDLE_PRICE_10 ?? null },
       siteUrl: env.SITE_URL || url.origin,
       country: (req as Request & { cf?: { country?: string } }).cf?.country ?? null,
     });
@@ -260,7 +261,7 @@ async function sharePage(env: Env, n: number, url: URL): Promise<Response> {
   if (!w) return Response.redirect(new URL('/', url).toString(), 302);
   const site = env.SITE_URL || url.origin;
   const title = escapeHtml(`Word #${w.number.toLocaleString('en-US')}: “${w.word}” — The Internet Sentence`);
-  const desc = 'The whole world is writing one sentence. Add your word for $1.';
+  const desc = 'The whole world is writing one sentence. Add your word for $2.';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title><meta name="description" content="${desc}">
 <meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}">

@@ -11,7 +11,7 @@ const flag = (c) => (c && c.length === 2 ? String.fromCodePoint(...c.toUpperCase
 const PADDLE_LOCALES = new Set(['ar', 'da', 'de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'no', 'pl', 'pt', 'ru', 'sv', 'tr', 'zh-Hans', 'cs', 'hu', 'uk', 'id', 'th', 'vi']);
 
 const S = {
-  lang: 'en', t: {}, tier: 1, country: 'OM', draft: '', words: [], total: 0, stats: null, cfg: null,
+  lang: 'en', t: {}, tier: 2, country: 'OM', draft: '', words: [], total: 0, stats: null, cfg: null,
   mine: null, orderId: null, busy: false, paddleReady: false,
 };
 
@@ -100,10 +100,10 @@ function renderPreview() {
 // ───────── tiers & button ─────────
 function renderTiers() {
   const t = S.t;
-  $('tiers').innerHTML = [1, 5, 10].map((p, i) =>
+  $('tiers').innerHTML = [2, 5, 10].map((p, i) =>
     `<button type="button" class="tier ${p === 10 ? 'gold' : ''}" data-tier="${p}" aria-pressed="${p === S.tier}"><strong dir="ltr">$${p}</strong><span>${esc(t.tiers[i])}</span></button>`
   ).join('');
-  $('tierNote').textContent = t.notes[[1, 5, 10].indexOf(S.tier)];
+  $('tierNote').textContent = t.notes[[2, 5, 10].indexOf(S.tier)];
   $('addBtn').textContent = S.busy ? '…' : `${t.add} \u2066$${S.tier}\u2069`;
   renderPreview();
 }
