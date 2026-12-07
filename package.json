@@ -1,0 +1,17 @@
+{
+  "name": "internet-sentence",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply sentence-db --local",
+    "db:remote": "wrangler d1 migrations apply sentence-db --remote",
+    "typecheck": "tsc -p worker/tsconfig.json",
+    "deploy": "wrangler d1 migrations apply sentence-db --remote && wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.171.1"
+  }
+}
