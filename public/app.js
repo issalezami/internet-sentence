@@ -339,6 +339,7 @@ function decorate() {
   $('lang').value = S.lang;
   try {
     S.cfg = await fetch('/api/config').then((x) => x.json());
+    if (S.cfg.contactEmail) { $('contact').href = 'mailto:' + S.cfg.contactEmail; $('contact').hidden = false; }
     if (!store.get('country') && S.cfg.country && REGIONS.includes(S.cfg.country)) { S.country = S.cfg.country; $('country').value = S.country; }
   } catch {}
   await Promise.all([loadSentence(), loadStats()]);

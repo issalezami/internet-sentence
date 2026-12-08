@@ -1,0 +1,20 @@
+:root{--bg:#16140F;--ink:#F1EADB;--muted:#D9D1C2;--gold:#F2C14E;--red:#E0533D;--line:#6E675C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.65}
+a{color:var(--gold)}a:hover{color:#F8D98A}
+a:focus-visible{outline:3px solid #9ED9B8;outline-offset:3px}
+header{border-bottom:3px solid var(--ink)}
+.bar{max-width:820px;margin:0 auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:inline-flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-weight:700;font-size:20px}
+.logo{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:var(--gold);color:var(--bg);border:3px solid var(--ink);font-weight:700}
+main{max-width:820px;margin:0 auto;padding:48px 24px 72px}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.05;letter-spacing:-.03em;margin:0 0 8px}
+.date{color:var(--muted);margin:0 0 32px;font-size:15px}
+h2{font-size:24px;letter-spacing:-.01em;margin:40px 0 10px;padding-top:16px;border-top:2px dashed var(--line)}
+p,li{font-size:17px;color:var(--muted)}
+strong{color:var(--ink)}
+.box{border:3px solid var(--gold);padding:18px 20px;margin:24px 0;background:#1F1C17}
+.box p{margin:0;color:var(--ink)}
+footer{border-top:3px solid var(--ink)}
+footer .bar{font-size:14px;color:var(--muted)}
+footer nav{display:flex;gap:16px;flex-wrap:wrap}

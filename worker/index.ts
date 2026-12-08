@@ -6,6 +6,7 @@ export interface Env {
   CACHE: KVNamespace;
   ASSETS: Fetcher;
   SITE_URL: string;
+  CONTACT_EMAIL?: string; // Text variable: shown on the site and the legal pages
   // Text variables (Cloudflare → Settings → Variables). Public: they reach the browser.
   PADDLE_ENV?: string; // "sandbox" | "production"
   PADDLE_CLIENT_TOKEN?: string;
@@ -151,6 +152,8 @@ type PaddleTxn = {
   details?: { totals?: { subtotal?: string; total?: string } };
 };
 
+type PaddleAdjustment = { action?: string; status?: string; transaction_id?: string };
+
 /** A transaction only counts if it paid the exact catalog price of the order's tier, once. */
 function txnMatchesOrder(env: Env, txn: PaddleTxn, order: { tier: number }) {
   const items = txn.items ?? [];
@@ -173,6 +176,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       paddleToken: env.PADDLE_CLIENT_TOKEN ?? null,
       prices: { 2: env.PADDLE_PRICE_2 ?? null, 5: env.PADDLE_PRICE_5 ?? null, 10: env.PADDLE_PRICE_10 ?? null },
       siteUrl: env.SITE_URL || url.origin,
+      contactEmail: env.CONTACT_EMAIL || null,
       country: (req as Request & { cf?: { country?: string } }).cf?.country ?? null,
     });
   }
@@ -225,7 +229,19 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (method === 'POST' && path === '/paddle/webhook') {
     const raw = await req.text();
     if (!(await verifyPaddle(env, req.headers.get('paddle-signature'), raw))) throw new HttpError(401, 'invalid_signature');
-    const event = JSON.parse(raw) as { event_type?: string; data?: PaddleTxn };
+    const event = JSON.parse(raw) as { event_type?: string; data?: PaddleTxn & PaddleAdjustment };
+
+    // Refund approved → the word leaves the sentence (its number is retired, never reused).
+    if (event.event_type === 'adjustment.created' || event.event_type === 'adjustment.updated') {
+      const adj = event.data as PaddleAdjustment;
+      if ((adj.action === 'refund' || adj.action === 'chargeback') && adj.status === 'approved' && adj.transaction_id) {
+        await env.DB.prepare(`UPDATE words SET hidden = 1 WHERE order_id = (SELECT id FROM orders WHERE paddle_txn_id = ?1)`).bind(adj.transaction_id).run();
+        await Promise.all([env.CACHE.delete('stats'), env.CACHE.delete('recent')]);
+        return json({ ok: true, removed: adj.transaction_id });
+      }
+      return json({ ignored: 'adjustment' });
+    }
+
     if (event.event_type !== 'transaction.completed' && event.event_type !== 'transaction.paid') return json({ ignored: event.event_type });
     const txn = event.data!;
     const orderId = txn.custom_data?.order_id;

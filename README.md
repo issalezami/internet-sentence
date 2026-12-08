@@ -38,6 +38,7 @@
 | `POST /api/paddle/webhook` | من Paddle فقط (موقّع) |
 | `POST /api/admin/hide` | إخفاء كلمة مسيئة (بمفتاح `ADMIN_TOKEN`) |
 | `GET /w/:رقم` | رابط المشاركة لكل كلمة، مع صورة المعاينة |
+| `/terms` `/privacy` `/refund` | الصفحات القانونية التي يطلبها Paddle |
 
 إخفاء كلمة:
 ```bash
@@ -52,6 +53,7 @@ curl -X POST https://<موقعك>/api/admin/hide -H "Authorization: Bearer <ADMI
 - `PADDLE_CLIENT_TOKEN` = من Paddle → Developer Tools → Authentication → Client-side token
 - `PADDLE_PRICE_2` و `PADDLE_PRICE_5` و `PADDLE_PRICE_10` = معرّفات الأسعار (`pri_…`)
 - `SITE_URL` = رابط موقعك (اختياري، يأخذ الرابط الحالي إن تركته فارغًا)
+- `CONTACT_EMAIL` = إيميل التواصل الظاهر أسفل الموقع وفي الصفحات القانونية
 
 **سرّي (Secret):**
 - `PADDLE_WEBHOOK_SECRET` = من Paddle → Notifications → الـ webhook → Secret key
