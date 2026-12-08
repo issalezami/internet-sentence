@@ -1,5 +1,6 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
 import { KEYS, TR, EXTRA, RTL } from './i18n.js';
+import { LEGAL_NAV } from './legal-nav.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -17,6 +18,9 @@ const S = {
 
 // ───────── language ─────────
 function pickLang() {
+  // The legal pages link back with ?lang=xx so the visitor keeps their language.
+  const fromUrl = new URLSearchParams(location.search).get('lang');
+  if (fromUrl && TR[fromUrl]) return fromUrl;
   const saved = store.get('lang');
   if (saved && TR[saved]) return saved;
   for (const l of navigator.languages || [navigator.language || 'en']) {
@@ -51,6 +55,15 @@ function setLang(lang) {
   renderStats();
   renderShare();
   renderEarlier();
+  renderLegalLinks();
+}
+function renderLegalLinks() {
+  const labels = LEGAL_NAV[S.lang] || LEGAL_NAV.en;
+  for (const page of ['terms', 'privacy', 'refund']) {
+    const a = $('lnk-' + page);
+    a.href = S.lang === 'en' || !LEGAL_NAV[S.lang] ? '/' + page : `/${S.lang}/${page}`;
+    a.textContent = labels[page];
+  }
 }
 
 const names = () => { try { return new Intl.DisplayNames([S.lang], { type: 'region' }); } catch { return null; } };

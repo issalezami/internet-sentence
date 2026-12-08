@@ -1,6 +1,6 @@
 :root{--bg:#16140F;--ink:#F1EADB;--muted:#D9D1C2;--gold:#F2C14E;--red:#E0533D;--line:#6E675C}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.65}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk','Noto Sans','IBM Plex Sans Arabic','Noto Sans SC','Noto Sans JP','Noto Sans KR','Noto Sans Devanagari','Noto Sans Bengali','Noto Sans Thai',system-ui,sans-serif;line-height:1.65}
 a{color:var(--gold)}a:hover{color:#F8D98A}
 a:focus-visible{outline:3px solid #9ED9B8;outline-offset:3px}
 header{border-bottom:3px solid var(--ink)}
@@ -18,3 +18,6 @@ strong{color:var(--ink)}
 footer{border-top:3px solid var(--ink)}
 footer .bar{font-size:14px;color:var(--muted)}
 footer nav{display:flex;gap:16px;flex-wrap:wrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.lang select{min-height:44px;background:var(--bg);color:var(--ink);border:3px solid var(--ink);padding:0 8px;font:inherit;font-weight:700;cursor:pointer}
+.note{border:2px dashed var(--line);padding:10px 14px;font-size:14px}
