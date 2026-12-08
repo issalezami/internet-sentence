@@ -73,3 +73,13 @@ npm run dev                          # http://localhost:8787
 - [ ] سياسة الكلمات: `isWordAllowed()` في `worker/index.ts`.
 - [ ] الكلمة رقم 1 هي `Once` باسمك من عُمان. لتغييرها: `UPDATE words SET word='…' WHERE number=1;`
 - [ ] أقل سعر $2 لأن رسوم Paddle (5% + 50 سنت) كانت تأكل نصف الدولار. Paddle يطلب التواصل معه للمنتجات الأقل من $10: اطلب سعرًا خاصًا.
+
+## تسجيل تبرّع (يظهر في صفحة /transparency)
+
+```bash
+curl -X POST https://internet-sentence.issalezami.workers.dev/api/admin/donation \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -d '{"donated_at":"2027-01-05","cause":"water","org":"اسم الجهة كما في الإيصال","amount_cents":12000,"receipt_url":"https://رابط-الإيصال"}'
+```
+
+`cause` واحد من: water, disaster, health, hunger, education, refugees. المبلغ بالسنت (12000 = 120 دولار). رابط الإيصال يجب أن يبدأ بـ https.
