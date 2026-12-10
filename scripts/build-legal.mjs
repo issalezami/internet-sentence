@@ -2,7 +2,6 @@
 // English → public/terms.html …   Other languages → public/<lang>/terms.html …
 // Run: node scripts/build-legal.mjs   (it also checks every translation matches the English structure)
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
-import { giveText } from '../public/giving-i18n.js';
 
 const ORDER = ['en', 'ar', 'es', 'fr', 'pt', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'tr', 'fa', 'ur', 'hi', 'bn', 'id', 'ms', 'fil', 'vi', 'th', 'zh', 'ja', 'ko', 'sw'];
 const RTL = new Set(['ar', 'fa', 'ur']);
@@ -47,8 +46,7 @@ function inline(s, lang, soon) {
   return esc(s)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, href) =>
-      href === 'transparency' ? `<a href="/transparency?lang=${lang}">${text}</a>`
-        : PAGES.includes(href) ? `<a href="${pageHref(lang, href)}">${text}</a>` : `<a href="${href}" rel="noopener">${text}</a>`)
+      PAGES.includes(href) ? `<a href="${pageHref(lang, href)}">${text}</a>` : `<a href="${href}" rel="noopener">${text}</a>`)
     .replace(/\{email\}/g, `<span class="email">${esc(soon)}</span>`);
 }
 function body(blocks, lang, soon) {
@@ -94,7 +92,7 @@ ${alternates}
 <p class="date">${esc(ui.updated)}</p>
 ${lang === 'en' ? '' : `<p class="note">${esc(ui.prevail)}</p>\n`}${body(blocks, lang, ui.soon)}</main>
 <footer><div class="bar"><span>${esc(ui.footer)} <span class="email">${esc(ui.soon)}</span></span>
-<nav aria-label="Legal">${PAGES.map((p) => `<a href="${pageHref(lang, p)}">${esc(ui[p])}</a>`).join('')}<a href="/transparency?lang=${lang}">${esc(giveText(lang).tTitle)}</a></nav></div></footer>
+<nav aria-label="Legal">${PAGES.map((p) => `<a href="${pageHref(lang, p)}">${esc(ui[p])}</a>`).join('')}</nav></div></footer>
 <script src="/legal.js" defer></script>
 </body>
 </html>

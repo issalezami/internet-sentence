@@ -1,7 +1,6 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
 import { KEYS, TR, EXTRA, RTL } from './i18n.js';
 import { LEGAL_NAV } from './legal-nav.js';
-import { giveText, CAUSE_KEYS, CAUSE_ICON } from './giving-i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -57,22 +56,6 @@ function setLang(lang) {
   renderShare();
   renderEarlier();
   renderLegalLinks();
-  renderGiving();
-}
-const money = (cents) => '$' + Math.floor((cents || 0) / 100).toLocaleString('en-US');
-function renderGiving() {
-  const g = giveText(S.lang);
-  $('gTitle').textContent = g.gTitle;
-  $('gCharity').textContent = g.gCharity;
-  $('gOps').textContent = g.gOps;
-  $('gFounder').textContent = g.gFounder;
-  $('gSplit').setAttribute('aria-label', `50% ${g.gCharity}, 45% ${g.gOps}, 5% ${g.gFounder}`);
-  $('gCauses').innerHTML = CAUSE_KEYS.map((c) => `<span class="cause">${CAUSE_ICON[c]} ${esc(g[c])}</span>`).join('');
-  $('gNote').textContent = g.gNote;
-  $('gDonatedLabel').textContent = g.gDonated;
-  $('gDonated').textContent = money(S.giving?.donatedCents);
-  $('gLink').textContent = g.gSeeAll + (RTL.includes(S.lang) ? ' ←' : ' →');
-  $('gLink').href = `/transparency?lang=${S.lang}`;
 }
 function renderLegalLinks() {
   const labels = LEGAL_NAV[S.lang] || LEGAL_NAV.en;
@@ -81,8 +64,6 @@ function renderLegalLinks() {
     a.href = S.lang === 'en' || !LEGAL_NAV[S.lang] ? '/' + page : `/${S.lang}/${page}`;
     a.textContent = labels[page];
   }
-  $('lnk-transparency').href = `/transparency?lang=${S.lang}`;
-  $('lnk-transparency').textContent = giveText(S.lang).tTitle;
 }
 
 const names = () => { try { return new Intl.DisplayNames([S.lang], { type: 'region' }); } catch { return null; } };
@@ -374,7 +355,6 @@ function decorate() {
     if (S.cfg.contactEmail) { $('contact').href = 'mailto:' + S.cfg.contactEmail; $('contact').hidden = false; }
     if (!store.get('country') && S.cfg.country && REGIONS.includes(S.cfg.country)) { S.country = S.cfg.country; $('country').value = S.country; }
   } catch {}
-  fetch('/api/giving').then((x) => x.json()).then((g) => { S.giving = g; renderGiving(); }).catch(() => {});
   await Promise.all([loadSentence(), loadStats()]);
   renderShare();
   setInterval(poll, 4000);

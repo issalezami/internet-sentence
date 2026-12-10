@@ -83,16 +83,6 @@ label{font-weight:700;font-size:15px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sh{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;color:var(--bg);border:2px solid var(--ink);font-weight:700;font-size:14px;text-decoration:none;transition:transform .1s;cursor:pointer}
 .why{border:4px dashed var(--line);padding:28px;display:flex;flex-direction:column;gap:8px}
-.give{border:3px solid var(--ink);padding:28px;display:flex;flex-direction:column;gap:18px;background:var(--panel)}
-.give h2{margin:0;font-size:28px}
-.split{display:flex;height:22px;border:3px solid var(--ink)}
-.split>div{height:100%}
-.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:16px}
-.legend span{display:inline-block;width:14px;height:14px;border:2px solid var(--ink);margin-inline-end:8px;vertical-align:-2px}
-.causes{display:flex;flex-wrap:wrap;gap:8px}
-.cause{border:2px solid var(--line);padding:6px 12px;font-size:15px;font-weight:700}
-.give p{margin:0;font-size:16px;line-height:1.6;color:var(--muted)}
-.give .row2{display:flex;flex-wrap:wrap;gap:16px;align-items:baseline;justify-content:space-between}
 .why p{margin:0;font-size:18px;line-height:1.6;color:var(--muted)}
 .eq{display:inline-block;width:4px;height:16px;background:currentColor;transform-origin:bottom;animation:bar .7s ease-in-out infinite}
 [hidden]{display:none!important}
@@ -184,21 +174,12 @@ label{font-weight:700;font-size:15px}
       <span class="small" data-t="copyHint"></span>
     </section>
 
-    <section class="give" id="give" aria-labelledby="gTitle">
-      <h2 id="gTitle"></h2>
-      <div class="split" role="img" id="gSplit"><div style="width:50%;background:var(--mint)"></div><div style="width:45%;background:var(--blue)"></div><div style="width:5%;background:var(--gold)"></div></div>
-      <div class="legend"><div><span style="background:var(--mint)"></span><strong dir="ltr">50%</strong> <span id="gCharity" style="all:unset"></span></div><div><span style="background:var(--blue)"></span><strong dir="ltr">45%</strong> <span id="gOps" style="all:unset"></span></div><div><span style="background:var(--gold)"></span><strong dir="ltr">5%</strong> <span id="gFounder" style="all:unset"></span></div></div>
-      <div class="causes" id="gCauses"></div>
-      <p id="gNote"></p>
-      <div class="row2"><span><span id="gDonatedLabel"></span>: <strong id="gDonated" dir="ltr">$0</strong></span><a id="gLink" href="/transparency"></a></div>
-    </section>
-
     <section class="why"><h2 style="font-size:28px" data-t="whyTitle"></h2><p data-t="why"></p></section>
   </main>
 
   <footer><div class="wrap small" style="padding-top:22px;padding-bottom:22px;font-size:14px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
     <span data-t="footer"></span>
-    <nav aria-label="Legal" style="display:flex;gap:16px;flex-wrap:wrap"><a id="lnk-terms" href="/terms">Terms</a><a id="lnk-privacy" href="/privacy">Privacy</a><a id="lnk-refund" href="/refund">Refunds</a><a id="lnk-transparency" href="/transparency">Transparency</a><a id="contact" href="/terms" hidden>Contact</a></nav>
+    <nav aria-label="Legal" style="display:flex;gap:16px;flex-wrap:wrap"><a id="lnk-terms" href="/terms">Terms</a><a id="lnk-privacy" href="/privacy">Privacy</a><a id="lnk-refund" href="/refund">Refunds</a><a id="contact" href="/terms" hidden>Contact</a></nav>
   </div></footer>
 </div>
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js" defer></script>

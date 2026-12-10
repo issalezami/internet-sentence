@@ -124,7 +124,6 @@ async function stats(env: Env) {
   startOfDay.setUTCHours(0, 0, 0, 0);
   const [totals, top, gold] = await env.DB.batch([
     env.DB.prepare(`SELECT COUNT(*) AS total_words, COUNT(DISTINCT country) AS countries, COALESCE(SUM(CASE WHEN order_id <> 'founder' THEN tier ELSE 0 END), 0) AS raised_usd,
-                    SUM(CASE WHEN order_id <> 'founder' THEN 1 ELSE 0 END) AS paid_words,
                     SUM(CASE WHEN tier = 10 THEN 1 ELSE 0 END) AS gold_words FROM words WHERE hidden = 0`),
     env.DB.prepare(`SELECT country, COUNT(*) AS words FROM words WHERE hidden = 0 GROUP BY country ORDER BY words DESC LIMIT 6`),
     env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND tier = 10 AND created_at >= ?1 ORDER BY number DESC LIMIT 4`).bind(startOfDay.toISOString()),
@@ -132,30 +131,6 @@ async function stats(env: Env) {
   const out = { ...(totals.results[0] as object), topCountries: top.results, goldToday: gold.results };
   await env.CACHE.put('stats', JSON.stringify(out), { expirationTtl: 300 });
   return out;
-}
-
-// ───────────── Giving: 50% causes / 45% running the site / 5% founder ─────────────
-const SPLIT = { causes: 50, operations: 45, founder: 5 } as const;
-const CAUSES = ['water', 'disaster', 'health', 'hunger', 'education', 'refugees'] as const;
-const PADDLE_FEE = { rate: 0.05, fixedCents: 50 }; // Paddle's published fee per payment
-
-/** Public numbers for /transparency. Net is an estimate until Paddle's payout reports are in. */
-async function giving(env: Env) {
-  const s = (await stats(env)) as { raised_usd: number; paid_words: number };
-  const grossCents = (s.raised_usd || 0) * 100;
-  const netCents = Math.max(0, Math.round(grossCents * (1 - PADDLE_FEE.rate)) - PADDLE_FEE.fixedCents * (s.paid_words || 0));
-  const { results } = await env.DB.prepare(
-    `SELECT donated_at, cause, org, amount_cents, receipt_url FROM donations ORDER BY donated_at DESC, id DESC LIMIT 500`,
-  ).all<{ amount_cents: number }>();
-  const donatedCents = results.reduce((sum, d) => sum + d.amount_cents, 0);
-  return {
-    split: SPLIT,
-    grossCents,
-    netCentsEstimate: netCents,
-    causesShareCents: Math.floor((netCents * SPLIT.causes) / 100),
-    donatedCents,
-    donations: results,
-  };
 }
 
 // ───────────── Paddle ─────────────
@@ -280,25 +255,6 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     }
     const w = await finalizeOrder(env, order.id, txn.id);
     return json({ ok: true, number: w?.number });
-  }
-
-  if (method === 'GET' && path === '/giving') return json(await giving(env), 200, { 'cache-control': 'public, max-age=60' });
-
-  // Record a donation. curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"donated_at":"2027-01-05","cause":"water","org":"…","amount_cents":12000,"receipt_url":"https://…"}'
-  if (method === 'POST' && path === '/admin/donation') {
-    const auth = req.headers.get('authorization') ?? '';
-    if (!env.ADMIN_TOKEN || !safeEqual(auth, `Bearer ${env.ADMIN_TOKEN}`)) throw new HttpError(401, 'unauthorized');
-    const d = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    const ok =
-      typeof d.donated_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.donated_at) &&
-      typeof d.cause === 'string' && (CAUSES as readonly string[]).includes(d.cause) &&
-      typeof d.org === 'string' && d.org.trim().length > 0 && d.org.length <= 120 &&
-      Number.isInteger(d.amount_cents) && (d.amount_cents as number) > 0 &&
-      typeof d.receipt_url === 'string' && /^https:\/\//.test(d.receipt_url);
-    if (!ok) throw new HttpError(400, 'bad_request');
-    await env.DB.prepare(`INSERT INTO donations (donated_at, cause, org, amount_cents, receipt_url) VALUES (?1, ?2, ?3, ?4, ?5)`)
-      .bind(d.donated_at, d.cause, (d.org as string).trim(), d.amount_cents, d.receipt_url).run();
-    return json({ ok: true });
   }
 
   // Moderation: hide or restore a word. curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"number":12,"hidden":true}'
