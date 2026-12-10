@@ -10,7 +10,8 @@ export interface Env {
   // Text variables (Cloudflare → Settings → Variables). Public: they reach the browser.
   PADDLE_ENV?: string; // "sandbox" | "production"
   PADDLE_CLIENT_TOKEN?: string;
-  PADDLE_PRICE_2?: string;
+  TURNSTILE_SITE_KEY?: string; // Text variable: public key of the Turnstile widget
+  TURNSTILE_SECRET?: string;   // Secret: server key of the Turnstile widget
   PADDLE_PRICE_5?: string;
   PADDLE_PRICE_10?: string;
   // Secrets (Cloudflare → Settings → Variables → type Secret).
@@ -19,8 +20,11 @@ export interface Env {
   IP_SALT?: string;
 }
 
-// Tier = the price in US dollars. The cheapest word is $2 so Paddle's fixed 50¢ fee does not eat half of it.
-const TIERS: Record<number, { cents: number }> = { 2: { cents: 200 }, 5: { cents: 500 }, 10: { cents: 1000 } };
+// Tier = the price in US dollars. Normal words are free (tier 0, one per device); big and gold are paid.
+const TIERS: Record<number, { cents: number }> = { 5: { cents: 500 }, 10: { cents: 1000 } };
+const FREE_TIER = 0;
+const FREE_PER_IP_PER_DAY = 10; // shared networks (homes, offices, mobile carriers) get a little room
+const DEVICE_COOKIE = 'is_dev';
 const MAX_ORDERS_PER_10_MIN = 20;
 const REGIONS = new Set(
   'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ')
@@ -71,7 +75,7 @@ function isWordAllowed(word: string): boolean {
 
 type WordInput = { word: string; tier: number; handle: string | null; country: string; lang: string };
 
-function parseWordInput(raw: unknown): WordInput {
+function parseWordInput(raw: unknown, allowFree = false): WordInput {
   if (!raw || typeof raw !== 'object') throw new HttpError(400, 'bad_request');
   const r = raw as Record<string, unknown>;
   const word = typeof r.word === 'string' ? r.word.normalize('NFC').trim() : '';
@@ -81,7 +85,7 @@ function parseWordInput(raw: unknown): WordInput {
   if (/[\p{Cc}\p{Cf}]/u.test(word.replace(/‍/g, ''))) throw new HttpError(400, 'invalid_characters');
   if (!isWordAllowed(word)) throw new HttpError(400, 'word_not_allowed');
   const tier = Number(r.tier);
-  if (!TIERS[tier]) throw new HttpError(400, 'bad_tier');
+  if (!(TIERS[tier] || (allowFree && tier === FREE_TIER))) throw new HttpError(400, 'bad_tier');
   const country = typeof r.country === 'string' ? r.country.toUpperCase() : '';
   if (!REGIONS.has(country)) throw new HttpError(400, 'bad_country');
   const lang = typeof r.lang === 'string' && LANGS.has(r.lang) ? r.lang : 'en';
@@ -95,7 +99,7 @@ function parseWordInput(raw: unknown): WordInput {
 }
 
 function priceFor(env: Env, tier: number): string | undefined {
-  return ({ 2: env.PADDLE_PRICE_2, 5: env.PADDLE_PRICE_5, 10: env.PADDLE_PRICE_10 } as Record<number, string | undefined>)[tier];
+  return ({ 5: env.PADDLE_PRICE_5, 10: env.PADDLE_PRICE_10 } as Record<number, string | undefined>)[tier];
 }
 
 // ───────────── the sentence ─────────────
@@ -198,20 +202,76 @@ function txnMatchesOrder(env: Env, txn: PaddleTxn, order: { tier: number }) {
   );
 }
 
+// ───────────── devices & bot check ─────────────
+// A random ID in an HttpOnly cookie identifies "this device" for the free word. We store only a
+// salted hash of it. Clearing cookies or using private browsing gets around it, so the per-network
+// daily limit and Turnstile are what actually stop floods.
+function readDevice(req: Request): { id: string; known: boolean } {
+  const m = (req.headers.get('cookie') ?? '').match(new RegExp(`(?:^|;\\s*)${DEVICE_COOKIE}=([a-f0-9]{32})`));
+  return m ? { id: m[1], known: true } : { id: randomId(), known: false };
+}
+function deviceCookie(id: string, url: URL) {
+  return `${DEVICE_COOKIE}=${id}; Path=/; Max-Age=315360000; HttpOnly; SameSite=Lax${url.protocol === 'https:' ? '; Secure' : ''}`;
+}
+const deviceHash = async (env: Env, id: string) => (await sha256(`${env.IP_SALT ?? ''}:device:${id}`)).slice(0, 40);
+async function freeUsed(env: Env, id: string) {
+  return !!(await env.DB.prepare(`SELECT 1 FROM free_claims WHERE device_hash = ?1`).bind(await deviceHash(env, id)).first());
+}
+async function verifyTurnstile(env: Env, token: unknown, ip: string): Promise<boolean> {
+  if (typeof token !== 'string' || !token || token.length > 2048) return false;
+  const form = new FormData();
+  form.append('secret', env.TURNSTILE_SECRET!);
+  form.append('response', token);
+  form.append('remoteip', ip);
+  const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
+  return ((await r.json().catch(() => ({}))) as { success?: boolean }).success === true;
+}
+
 // ───────────── routes ─────────────
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
   const method = req.method;
 
   if (method === 'GET' && path === '/config') {
+    const dev = readDevice(req);
     return json({
       paddleEnv: env.PADDLE_ENV === 'production' ? 'production' : 'sandbox',
       paddleToken: env.PADDLE_CLIENT_TOKEN ?? null,
-      prices: { 2: env.PADDLE_PRICE_2 ?? null, 5: env.PADDLE_PRICE_5 ?? null, 10: env.PADDLE_PRICE_10 ?? null },
+      prices: { 5: env.PADDLE_PRICE_5 ?? null, 10: env.PADDLE_PRICE_10 ?? null },
+      turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
+      freeUsed: dev.known ? await freeUsed(env, dev.id) : false,
       siteUrl: env.SITE_URL || url.origin,
       contactEmail: env.CONTACT_EMAIL || null,
       country: (req as Request & { cf?: { country?: string } }).cf?.country ?? null,
-    });
+    }, 200, dev.known ? {} : { 'set-cookie': deviceCookie(dev.id, url) });
+  }
+
+  // A free normal word: one per device, a few per network per day, and a human check.
+  if (method === 'POST' && path === '/free') {
+    const origin = req.headers.get('origin');
+    if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
+    const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    const input = parseWordInput({ ...body, tier: FREE_TIER }, true);
+    const dev = readDevice(req);
+    if (!dev.known) throw new HttpError(400, 'no_device'); // the page sets the cookie via /api/config first
+    const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
+    if (env.TURNSTILE_SECRET && !(await verifyTurnstile(env, body.turnstile, ip))) throw new HttpError(403, 'bot_check');
+
+    const ipHash = (await sha256(`${env.IP_SALT ?? ''}:${ip}`)).slice(0, 32);
+    const devHash = await deviceHash(env, dev.id);
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const fromIp = await env.DB.prepare(`SELECT COUNT(*) AS n FROM free_claims WHERE ip_hash = ?1 AND created_at >= ?2`).bind(ipHash, since).first<{ n: number }>();
+    if ((fromIp?.n ?? 0) >= FREE_PER_IP_PER_DAY) throw new HttpError(429, 'too_many_free');
+
+    // The primary key makes "one per device" hold even if two requests race.
+    const claim = await env.DB.prepare(`INSERT OR IGNORE INTO free_claims (device_hash, ip_hash, created_at) VALUES (?1, ?2, ?3)`).bind(devHash, ipHash, now()).run();
+    if (!claim.meta.changes) throw new HttpError(409, 'free_used');
+    const row = await env.DB.prepare(
+      `INSERT INTO words (order_id, word, tier, handle, country, lang, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING number`
+    ).bind(`free_${randomId()}`, input.word, FREE_TIER, input.handle, input.country, input.lang, now()).first<{ number: number }>();
+    await env.DB.prepare(`UPDATE free_claims SET word_number = ?1 WHERE device_hash = ?2`).bind(row!.number, devHash).run();
+    await refreshCaches(env);
+    return json({ number: row!.number, word: input.word, total: await totalWords(env) });
   }
 
   if (method === 'GET' && path === '/sentence') {
@@ -317,7 +377,7 @@ async function sharePage(env: Env, n: number, url: URL): Promise<Response> {
   if (!w) return Response.redirect(new URL('/', url).toString(), 302);
   const site = env.SITE_URL || url.origin;
   const title = escapeHtml(`Word #${w.number.toLocaleString('en-US')}: “${w.word}” — The Internet Sentence`);
-  const desc = 'The whole world is writing one sentence. Add your word for $2.';
+  const desc = 'The whole world is writing one sentence. Add your word — it’s free.';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title><meta name="description" content="${desc}">
 <meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}">

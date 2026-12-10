@@ -1,5 +1,5 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -14,7 +14,7 @@ const flag = (c) => (c && c.length === 2 ? String.fromCodePoint(...c.toUpperCase
 const PADDLE_LOCALES = new Set(['ar', 'da', 'de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'no', 'pl', 'pt', 'ru', 'sv', 'tr', 'zh-Hans', 'cs', 'hu', 'uk', 'id', 'th', 'vi']);
 
 const S = {
-  lang: 'en', t: {}, tier: 2, country: 'OM', draft: '', words: [], total: 0, stats: null, cfg: null,
+  lang: 'en', t: {}, tier: 0, freeUsed: false, country: 'OM', draft: '', words: [], total: 0, stats: null, cfg: null,
   mine: null, orderId: null, busy: false, paddleReady: false,
 };
 
@@ -39,6 +39,8 @@ function setLang(lang) {
   KEYS.forEach((k, i) => (t[k] = TR[S.lang][i] ?? TR.en[i]));
   Object.assign(t, EXTRA.en, EXTRA[S.lang] || {});
   t.nameLabel = NAME_LABEL[S.lang] || NAME_LABEL.en;
+  const fr = FREE_T[S.lang] || FREE_T.en;
+  FREE_KEYS.forEach((k, i) => (t[k] = fr[i] ?? FREE_T.en[i]));
   t.badHandle = BAD_HANDLE[S.lang] || BAD_HANDLE.en;
   $('handleLabel').textContent = t.nameLabel;
   t.tiers = [t.tier1, t.tier2, t.tier3];
@@ -116,19 +118,26 @@ function renderPreview() {
 }
 
 // ───────── tiers & button ─────────
-const TIER_ICON = { 2: 'coin', 5: 'gem', 10: 'crown' };
+const TIER_ICON = { 0: 'dove', 5: 'gem', 10: 'crown' };
+const TIER_LIST = [0, 5, 10];
 function renderTiers() {
   const t = S.t;
-  $('tiers').innerHTML = [2, 5, 10].map((p, i) =>
-    `<button type="button" class="tier ${p === 10 ? 'gold' : ''}" data-tier="${p}" aria-pressed="${p === S.tier}"><img class="ico i3d" src="/icons/${TIER_ICON[p]}.webp" width="160" height="160" alt=""><strong dir="ltr">$${p}</strong><span>${esc(t.tiers[i])}</span></button>`
-  ).join('');
-  $('tierNote').textContent = t.notes[[2, 5, 10].indexOf(S.tier)];
-  $('addBtn').innerHTML = S.busy ? '…' : `<img class="ico i3d" src="/icons/sparkles.webp" width="160" height="160" alt=""><span>${esc(t.add)} \u2066$${S.tier}\u2069</span>`;
+  if (S.freeUsed && S.tier === 0) S.tier = 5;
+  $('tiers').innerHTML = TIER_LIST.map((p, i) => {
+    const off = p === 0 && S.freeUsed;
+    const price = p === 0 ? esc(t.free) : `<span dir="ltr">$${p}</span>`;
+    return `<button type="button" class="tier ${p === 10 ? 'gold' : ''} ${p === 0 ? 'free' : ''}" data-tier="${p}" aria-pressed="${p === S.tier}" ${off ? 'disabled' : ''}><img class="ico i3d" src="/icons/${TIER_ICON[p]}.webp" width="160" height="160" alt=""><strong>${price}</strong><span>${esc(p === 0 ? t.tiers[0] : t.tiers[i])}</span></button>`;
+  }).join('');
+  $('tierNote').textContent = S.tier === 0 ? t.freeNote : S.freeUsed && S.tier === 5 ? t.freeUsed : t.notes[TIER_LIST.indexOf(S.tier)];
+  const label = S.tier === 0 ? esc(t.freeAdd) : `${esc(t.add)} \u2066$${S.tier}\u2069`;
+  $('addBtn').innerHTML = S.busy ? '…' : `<img class="ico i3d" src="/icons/sparkles.webp" width="160" height="160" alt=""><span>${label}</span>`;
+  $('tsBox').hidden = S.tier !== 0 || !S.cfg?.turnstileSiteKey;
+  if (S.tier === 0) loadTurnstile();
   renderPreview();
 }
 $('tiers').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tier]');
-  if (!b) return;
+  if (!b || b.disabled) return;
   S.tier = Number(b.dataset.tier);
   renderTiers();
 });
@@ -395,6 +404,7 @@ async function addWord() {
   if (!word) return $('word').focus();
   const handle = cleanHandle($('handle').value);
   if (handle === false) { $('handle').focus(); return showError('badHandle'); }
+  if (S.tier === 0) return addFreeWord(word, handle);
   initPaddle();
   if (!S.paddleReady) return showError('notReady');
   setBusy(true);
@@ -407,6 +417,7 @@ async function addWord() {
     if (!res.ok) {
       setBusy(false);
       if (data.error === 'bad_handle') { $('handle').focus(); return showError('badHandle'); }
+      if (data.error === 'word_not_allowed') { $('word').focus(); return showError('badWord'); }
       return showError(data.error === 'payments_not_configured' ? 'notReady' : 'payError');
     }
     store.set('handle', handle || '');
@@ -421,25 +432,78 @@ async function addWord() {
 $('addBtn').onclick = () => { unlockAudio(); addWord(); };
 
 /** After payment, Paddle tells our server by webhook. We wait for the word to exist (usually 1–5 s). */
+/** Your word is in the sentence (free or paid): show it, celebrate, invite sharing. */
+async function wordLanded(d) {
+  S.mine = { number: d.number, word: d.word };
+  S.total = Math.max(S.total, d.total || 0);
+  S.draft = ''; $('word').value = '';
+  S.waiting = false; setBusy(false); showError(null);
+  await poll();
+  renderWords(d.number);
+  renderShare();
+  celebrate();
+  loadStats();
+  $('share').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ───────── free word: bot check + submit ─────────
+// Turnstile (Cloudflare's CAPTCHA replacement) usually passes invisibly; it only asks for a
+// click when it is unsure. Loaded only when the free tier is chosen and a site key is set.
+let ts = { loading: null, id: null, token: null, waiters: [] };
+function loadTurnstile() {
+  const key = S.cfg?.turnstileSiteKey;
+  if (!key || ts.loading) return;
+  ts.loading = new Promise((ok) => {
+    window.onTurnstileLoad = ok;
+    const sc = document.createElement('script');
+    sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit';
+    sc.async = true; sc.defer = true;
+    document.head.appendChild(sc);
+  }).then(() => {
+    ts.id = window.turnstile.render('#tsBox', {
+      sitekey: key, appearance: 'interaction-only', theme: 'dark', language: S.lang,
+      callback: (tok) => { ts.token = tok; ts.waiters.splice(0).forEach((w) => w(tok)); },
+      'expired-callback': () => (ts.token = null),
+      'error-callback': () => (ts.token = null),
+    });
+  });
+}
+function turnstileToken() {
+  if (!S.cfg?.turnstileSiteKey) return Promise.resolve(null);
+  if (ts.token) return Promise.resolve(ts.token);
+  loadTurnstile();
+  return new Promise((ok) => { ts.waiters.push(ok); setTimeout(() => ok(null), 20000); });
+}
+async function addFreeWord(word, handle) {
+  setBusy(true);
+  const token = await turnstileToken();
+  if (S.cfg?.turnstileSiteKey && !token) { setBusy(false); return showError('botFail'); }
+  try {
+    const res = await fetch('/api/free', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ word, handle, country: S.country, lang: S.lang, turnstile: token }),
+    });
+    const data = await res.json();
+    if (token && window.turnstile) { ts.token = null; window.turnstile.reset(ts.id); } // tokens are single-use
+    if (!res.ok) {
+      setBusy(false);
+      const map = { free_used: 'alreadyUsed', too_many_free: 'tooMany', bot_check: 'botFail', word_not_allowed: 'badWord', bad_handle: 'badHandle' };
+      if (data.error === 'free_used') { S.freeUsed = true; S.tier = 5; renderTiers(); }
+      return showError(map[data.error] || 'payError');
+    }
+    store.set('handle', handle || '');
+    S.freeUsed = true; S.tier = 5;
+    wordLanded(data);
+  } catch { setBusy(false); showError('payError'); }
+}
+
 async function waitForWord() {
   S.waiting = true;
   $('err').hidden = false;
   $('err').textContent = S.t.confirming;
   for (let i = 0; i < 30; i++) {
     const res = await fetch(`/api/orders/${S.orderId}`).catch(() => null);
-    if (res?.status === 200) {
-      const d = await res.json();
-      S.mine = { number: d.number, word: d.word };
-      S.total = Math.max(S.total, d.total);
-      S.draft = ''; $('word').value = '';
-      S.waiting = false; setBusy(false); showError(null);
-      await poll();
-      renderWords(d.number);
-      celebrate();
-      loadStats();
-      $('share').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
+    if (res?.status === 200) return wordLanded(await res.json());
     await new Promise((r) => setTimeout(r, 2000));
   }
   S.waiting = false; setBusy(false);
@@ -505,9 +569,11 @@ function setupMotion() {
   $('lang').value = S.lang;
   try {
     S.cfg = await fetch('/api/config').then((x) => x.json());
+    S.freeUsed = !!S.cfg.freeUsed;
     if (S.cfg.contactEmail) { $('contact').href = 'mailto:' + S.cfg.contactEmail; $('contact').hidden = false; }
     if (!store.get('country') && S.cfg.country && REGIONS.includes(S.cfg.country)) { S.country = S.cfg.country; $('country').value = S.country; }
   } catch {}
+  renderTiers();
   await Promise.all([loadSentence(), loadStats()]);
   renderShare();
   schedulePoll();

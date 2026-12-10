@@ -1,6 +1,6 @@
 # The Internet Sentence — جملة الإنترنت
 
-العالم كله يكتب جملة واحدة، والكلمة تبدأ من دولارين ($2 / $5 / $10). 25 لغة، وكل دول العالم، وأعلام، وموسيقى، ومشاركة على كل المنصات.
+العالم كله يكتب جملة واحدة. الكلمة العادية مجانية (واحدة لكل جهاز)، والكبيرة $5 والذهبية $10. 25 لغة، وكل دول العالم، وأعلام، وموسيقى، ومشاركة على كل المنصات.
 
 نفس أدوات مشروع **One Million Promises**: Cloudflare Worker واحد + D1 + KV + Cron + Paddle + GitHub.
 
@@ -51,7 +51,8 @@ curl -X POST https://<موقعك>/api/admin/hide -H "Authorization: Bearer <ADMI
 **نص عادي (Text):**
 - `PADDLE_ENV` = `sandbox` للتجربة، `production` للإطلاق
 - `PADDLE_CLIENT_TOKEN` = من Paddle → Developer Tools → Authentication → Client-side token
-- `PADDLE_PRICE_2` و `PADDLE_PRICE_5` و `PADDLE_PRICE_10` = معرّفات الأسعار (`pri_…`)
+- `PADDLE_PRICE_5` و `PADDLE_PRICE_10` = معرّفات الأسعار (`pri_…`). الكلمة العادية مجانية، فلا سعر لها.
+- `TURNSTILE_SITE_KEY` (Text) و `TURNSTILE_SECRET` (Secret) = مفاتيح Cloudflare Turnstile للتحقق من أن صاحب الكلمة المجانية إنسان.
 - `SITE_URL` = رابط موقعك (اختياري، يأخذ الرابط الحالي إن تركته فارغًا)
 - `CONTACT_EMAIL` = إيميل التواصل الظاهر أسفل الموقع وفي الصفحات القانونية
 

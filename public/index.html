@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Internet Sentence</title>
-<meta name="description" content="The whole world is writing one sentence. Add your word for $2.">
+<meta name="description" content="The whole world is writing one sentence. Add your word — it’s free.">
 <meta property="og:title" content="The Internet Sentence">
-<meta property="og:description" content="The whole world is writing one sentence. Add your word for $2.">
+<meta property="og:description" content="The whole world is writing one sentence. Add your word — it’s free.">
 <meta property="og:image" content="/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -64,7 +64,7 @@ label{font-weight:700;font-size:15px}
 .tier{min-height:92px;padding:12px;border:3px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform .1s}
 .tier strong{font-size:30px;line-height:1}.tier span{font-size:14px;font-weight:700}
 .tier[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:6px 6px 0 var(--red)}
-.tier.gold[aria-pressed=true]{background:var(--gold)}
+.tier.gold[aria-pressed=true]{background:var(--gold)}.tier.free[aria-pressed=true]{background:var(--mint)}.tier:disabled{opacity:.4;cursor:not-allowed}.tier.free strong{font-size:22px}
 .add{min-height:72px;padding:0 24px;background:var(--gold);color:var(--bg);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--red);font-size:24px;font-weight:700;cursor:pointer;transition:transform .1s}
 .add:hover,.sh:hover{transform:translate(-3px,-3px)}.add:disabled{opacity:.6;cursor:wait}
 .note{font-size:15px;color:var(--muted)}.small{font-size:13px;color:var(--dim)}
@@ -182,6 +182,7 @@ label{font-weight:700;font-size:15px}
         <select id="country" class="field" style="font-size:18px;font-weight:400"></select>
         <div class="tiers" role="group" id="tiers"></div>
         <span class="note" id="tierNote"></span>
+        <div id="tsBox" hidden></div>
         <button type="button" class="add" id="addBtn"></button>
         <span class="err" id="err" role="alert" hidden></span>
         <span class="small" data-t="rules"></span>
