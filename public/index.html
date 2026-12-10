@@ -131,7 +131,7 @@ label{font-weight:700;font-size:15px}
 .add:hover,.sh:hover{transform:translate(-3px,-3px)}.add:disabled{opacity:.6;cursor:wait}
 .note{font-size:15px;color:var(--muted)}.small{font-size:13px;color:var(--dim)}
 .err{color:var(--pink-t);font-weight:700}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.stats .stat:last-child:nth-child(odd){grid-column:1/-1}
 .stat{border:3px solid var(--ink);padding:16px}.stat strong{display:block;font-size:30px}.stat span{font-size:13px;color:var(--muted)}
 .box{border:3px solid var(--ink);padding:20px;display:flex;flex-direction:column;gap:10px}
 .box .h{font-size:14px;font-weight:700;letter-spacing:.06em}
@@ -294,7 +294,6 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
         <div class="stats">
           <div class="stat tilt"><img class="ico i3d" src="/icons/memo.webp" width="160" height="160" alt="" loading="lazy"><strong dir="ltr" id="sWords">–</strong><span data-t="statWords"></span></div>
           <div class="stat tilt"><img class="ico i3d" src="/icons/map.webp" width="160" height="160" alt="" loading="lazy"><strong dir="ltr" id="sCountries">–</strong><span data-t="statCountries"></span></div>
-          <div class="stat tilt"><img class="ico i3d" src="/icons/money.webp" width="160" height="160" alt="" loading="lazy"><strong dir="ltr" id="sRaised" style="color:var(--gold-t)">–</strong><span data-t="statRaised"></span></div>
           <div class="stat tilt"><img class="ico i3d" src="/icons/star.webp" width="160" height="160" alt="" loading="lazy"><strong dir="ltr" id="sGold">–</strong><span data-t="statGold"></span></div>
         </div>
         <div class="box tilt" id="goldBox" hidden><span class="hrow"><img class="ico i3d" src="/icons/trophy.webp" width="160" height="160" alt="" loading="lazy"><span class="h" style="color:var(--mint-t)" data-t="goldToday"></span></span><div id="gold" style="display:flex;flex-direction:column;gap:10px"></div></div>

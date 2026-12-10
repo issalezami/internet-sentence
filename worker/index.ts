@@ -166,7 +166,7 @@ async function stats(env: Env) {
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
   const [totals, top, gold, milestones] = await env.DB.batch([
-    env.DB.prepare(`SELECT COUNT(*) AS total_words, COUNT(DISTINCT country) AS countries, COALESCE(SUM(CASE WHEN order_id <> 'founder' THEN tier ELSE 0 END), 0) AS raised_usd,
+    env.DB.prepare(`SELECT COUNT(*) AS total_words, COUNT(DISTINCT country) AS countries,
                     SUM(CASE WHEN tier = 10 THEN 1 ELSE 0 END) AS gold_words FROM words WHERE hidden = 0`),
     env.DB.prepare(`SELECT country, COUNT(*) AS words FROM words WHERE hidden = 0 GROUP BY country ORDER BY words DESC LIMIT 6`),
     env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND tier = 10 AND created_at >= ?1 ORDER BY number DESC LIMIT 4`).bind(startOfDay.toISOString()),

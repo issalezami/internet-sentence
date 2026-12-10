@@ -459,7 +459,6 @@ function renderStats() {
   renderHalls();
   countTo($('sWords'), s.total_words);
   countTo($('sCountries'), s.countries);
-  countTo($('sRaised'), s.raised_usd, '$');
   countTo($('sGold'), s.gold_words);
   $('goldBox').hidden = !s.goldToday?.length;
   $('gold').innerHTML = (s.goldToday || []).map((g) => `<div class="row"><span class="goldw">${esc(g.word)}</span><span class="mono" dir="ltr" style="font-size:14px;color:var(--muted)">${flag(g.country)} ${g.handle ? '<bdi>@' + esc(g.handle) + '</bdi>' : ''}</span></div>`).join('');
