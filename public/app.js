@@ -116,13 +116,14 @@ function renderPreview() {
 }
 
 // ───────── tiers & button ─────────
+const TIER_ICON = { 2: 'coin', 5: 'gem', 10: 'crown' };
 function renderTiers() {
   const t = S.t;
   $('tiers').innerHTML = [2, 5, 10].map((p, i) =>
-    `<button type="button" class="tier ${p === 10 ? 'gold' : ''}" data-tier="${p}" aria-pressed="${p === S.tier}"><strong dir="ltr">$${p}</strong><span>${esc(t.tiers[i])}</span></button>`
+    `<button type="button" class="tier ${p === 10 ? 'gold' : ''}" data-tier="${p}" aria-pressed="${p === S.tier}"><img class="ico i3d" src="/icons/${TIER_ICON[p]}.webp" width="160" height="160" alt=""><strong dir="ltr">$${p}</strong><span>${esc(t.tiers[i])}</span></button>`
   ).join('');
   $('tierNote').textContent = t.notes[[2, 5, 10].indexOf(S.tier)];
-  $('addBtn').textContent = S.busy ? '…' : `${t.add} \u2066$${S.tier}\u2069`;
+  $('addBtn').innerHTML = S.busy ? '…' : `<img class="ico i3d" src="/icons/sparkles.webp" width="160" height="160" alt=""><span>${esc(t.add)} \u2066$${S.tier}\u2069</span>`;
   renderPreview();
 }
 $('tiers').addEventListener('click', (e) => {
@@ -135,13 +136,27 @@ $('word').addEventListener('input', (e) => { S.draft = e.target.value; renderPre
 $('country').addEventListener('change', (e) => { S.country = e.target.value; store.set('country', S.country); });
 
 // ───────── stats ─────────
+/** Numbers roll up to their new value instead of jumping. */
+function countTo(el, to, prefix = '') {
+  to = Number(to) || 0;
+  const from = Number(el.dataset.v) || 0;
+  el.dataset.v = to;
+  if (from === to || REDUCED) { el.textContent = prefix + fmt(to); return; }
+  const start = performance.now(), dur = 900;
+  const step = (now) => {
+    const k = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = prefix + fmt(Math.round(from + (to - from) * e));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 function renderStats() {
   const s = S.stats;
   if (!s) return;
-  $('sWords').textContent = fmt(s.total_words);
-  $('sCountries').textContent = fmt(s.countries);
-  $('sRaised').textContent = '$' + fmt(s.raised_usd);
-  $('sGold').textContent = fmt(s.gold_words);
+  countTo($('sWords'), s.total_words);
+  countTo($('sCountries'), s.countries);
+  countTo($('sRaised'), s.raised_usd, '$');
+  countTo($('sGold'), s.gold_words);
   $('goldBox').hidden = !s.goldToday?.length;
   $('gold').innerHTML = (s.goldToday || []).map((g) => `<div class="row"><span class="goldw">${esc(g.word)}</span><span class="mono" dir="ltr" style="font-size:14px;color:var(--muted)">${flag(g.country)} ${g.handle ? '<bdi>@' + esc(g.handle) + '</bdi>' : ''}</span></div>`).join('');
   const top = s.topCountries || [];
@@ -434,6 +449,7 @@ async function waitForWord() {
 function celebrate() {
   const colors = ['#F2C14E', '#E0533D', '#9ED9B8', '#8FB8F2', '#F4A7A0'];
   $('confetti').innerHTML = Array.from({ length: 24 }, (_, i) => `<span class="conf" style="left:${(i * 41) % 100}%;background:${colors[i % 5]};animation-delay:${(i % 6) * 0.07}s"></span>`).join('');
+  $('confetti').insertAdjacentHTML('beforeend', '<img class="burst i3d" src="/icons/party.webp" width="160" height="160" alt="">');
   setTimeout(() => ($('confetti').innerHTML = ''), 1800);
   fanfare();
 }
@@ -446,8 +462,41 @@ function decorate() {
   $('flags').innerHTML = `<span>${f}</span><span>${f}</span>`;
 }
 
+// ───────── motion ─────────
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.documentElement.classList.add('js');
+function setupMotion() {
+  // Sections slide in as they scroll into view.
+  const items = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window) || REDUCED) items.forEach((el) => el.classList.add('in'));
+  else {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
+    items.forEach((el) => io.observe(el));
+  }
+  // Tap the globe: it spins and sparkles.
+  const globe = $('globe');
+  globe.addEventListener('click', () => { globe.classList.remove('spin'); void globe.offsetWidth; globe.classList.add('spin'); sparkle(); });
+  if (REDUCED || !matchMedia('(pointer: fine)').matches) return;
+  // Desktop: the hero icons drift with the mouse, cards tilt towards it in 3D.
+  const orbit = $('orbit');
+  window.addEventListener('pointermove', (e) => {
+    orbit.style.setProperty('--px', (e.clientX / innerWidth - 0.5).toFixed(3));
+    orbit.style.setProperty('--py', (e.clientY / innerHeight - 0.5).toFixed(3));
+  }, { passive: true });
+  document.querySelectorAll('.tilt, .card, .share').forEach((el) => {
+    el.classList.add('tilt');
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      const max = r.width > 500 ? 3 : 8;
+      el.style.transform = `perspective(900px) rotateX(${(-y * max).toFixed(2)}deg) rotateY(${(x * max).toFixed(2)}deg)`;
+    });
+    el.addEventListener('pointerleave', () => (el.style.transform = ''));
+  });
+}
+
 // ───────── start ─────────
 (async function start() {
+  setupMotion();
   S.country = store.get('country') || 'OM';
   $('handle').value = store.get('handle') ? '@' + store.get('handle') : '';
   decorate();
