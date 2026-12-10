@@ -32,8 +32,8 @@ CREATE TABLE IF NOT EXISTS words (
 CREATE INDEX IF NOT EXISTS words_country ON words (country);
 CREATE INDEX IF NOT EXISTS words_gold ON words (tier, created_at);
 
--- Word #1: the founder's opening word, so the sentence is never empty. Change it before launch if you like.
+-- Word #1: the opening word (Habibi, from the US), so the sentence is never empty. Change it before launch if you like.
 INSERT OR IGNORE INTO orders (id, word, tier, handle, country, lang, status, created_at, completed_at)
-VALUES ('founder', 'Once', 10, NULL, 'OM', 'en', 'completed', strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+VALUES ('founder', 'Habibi', 10, NULL, 'US', 'en', 'completed', strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now'));
 INSERT OR IGNORE INTO words (order_id, word, tier, handle, country, lang, created_at)
-VALUES ('founder', 'Once', 10, NULL, 'OM', 'en', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+VALUES ('founder', 'Habibi', 10, NULL, 'US', 'en', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
