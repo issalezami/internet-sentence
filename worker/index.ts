@@ -108,8 +108,7 @@ async function finalizeOrder(env: Env, orderId: string, txnId: string) {
        SELECT id, word, tier, handle, country, lang, ?2 FROM orders WHERE id = ?1`
     ).bind(orderId, t),
   ]);
-  forgetNewestWords();
-  await Promise.all([env.CACHE.delete('stats'), env.CACHE.delete('recent')]);
+  await refreshCaches(env);
   return env.DB.prepare(`SELECT number FROM words WHERE order_id = ?1`).bind(orderId).first<{ number: number }>();
 }
 
@@ -135,6 +134,13 @@ async function newestWords(env: Env): Promise<WordRow[]> {
 }
 function forgetNewestWords() { tail = null; statsMemo = null; }
 
+/** After a word is added or removed. KV's free plan allows 1,000 writes a day, so this must
+ *  never fail a payment webhook: if the delete is refused, stats just refresh when they expire. */
+async function refreshCaches(env: Env) {
+  forgetNewestWords();
+  try { await env.CACHE.delete('stats'); } catch (e) { console.warn('stats cache not cleared', e); }
+}
+
 async function totalWords(env: Env) {
   const r = await env.DB.prepare(`SELECT COUNT(*) AS n FROM words WHERE hidden = 0`).first<{ n: number }>();
   return r?.n ?? 0;
@@ -154,7 +160,7 @@ async function stats(env: Env) {
     env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND tier = 10 AND created_at >= ?1 ORDER BY number DESC LIMIT 4`).bind(startOfDay.toISOString()),
   ]);
   const out = { ...(totals.results[0] as object), topCountries: top.results, goldToday: gold.results };
-  await env.CACHE.put('stats', JSON.stringify(out), { expirationTtl: 300 });
+  try { await env.CACHE.put('stats', JSON.stringify(out), { expirationTtl: 300 }); } catch (e) { console.warn('stats cache not saved', e); }
   statsMemo = { at: Date.now(), value: out };
   return out;
 }
@@ -269,8 +275,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const adj = event.data as PaddleAdjustment;
       if ((adj.action === 'refund' || adj.action === 'chargeback') && adj.status === 'approved' && adj.transaction_id) {
         await env.DB.prepare(`UPDATE words SET hidden = 1 WHERE order_id = (SELECT id FROM orders WHERE paddle_txn_id = ?1)`).bind(adj.transaction_id).run();
-        forgetNewestWords();
-  await Promise.all([env.CACHE.delete('stats'), env.CACHE.delete('recent')]);
+        await refreshCaches(env);
         return json({ ok: true, removed: adj.transaction_id });
       }
       return json({ ignored: 'adjustment' });
@@ -298,8 +303,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const body = (await req.json().catch(() => ({}))) as { number?: number; hidden?: boolean };
     if (!Number.isInteger(body.number)) throw new HttpError(400, 'bad_request');
     await env.DB.prepare(`UPDATE words SET hidden = ?2 WHERE number = ?1`).bind(body.number, body.hidden === false ? 0 : 1).run();
-    forgetNewestWords();
-  await Promise.all([env.CACHE.delete('stats'), env.CACHE.delete('recent')]);
+    await refreshCaches(env);
     return json({ ok: true });
   }
 
