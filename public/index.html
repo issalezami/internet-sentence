@@ -46,6 +46,20 @@ h1 span{display:inline-block;margin-top:10px;background:var(--gold);color:var(--
 .sentence p{margin:0;font-size:30px;line-height:1.8;font-weight:500}
 .w{display:inline-block;transition:transform .15s}.w:hover{transform:translateY(-4px) rotate(-2deg)}
 .w .fl{font-size:.5em;vertical-align:super;margin-right:3px}
+#wtip{position:fixed;z-index:70;pointer-events:none;display:flex;align-items:center;gap:12px;min-width:190px;max-width:min(300px,calc(100vw - 16px));padding:12px 16px;background:var(--panel);color:var(--ink);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--gold);opacity:0;transform:translateY(6px) scale(.96);transition:opacity .12s,transform .12s;font-size:15px;line-height:1.35}
+#wtip.on{opacity:1;transform:none}
+#wtip::after{content:"";position:absolute;left:calc(var(--ax,50%) - 9px);top:100%;border:9px solid transparent;border-top-color:var(--ink)}
+#wtip.below::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--ink)}
+#wtip .tfl{font-size:34px;line-height:1}
+#wtip .th{display:block;font-weight:700;font-size:18px;overflow-wrap:anywhere}
+#wtip .th.anon{color:var(--muted);font-weight:500}
+#wtip .tc{color:var(--muted)}
+#wtip .tn{font-size:13px;color:var(--dim);margin-top:2px}
+#wtip .tcr{display:none;position:absolute;top:-26px;inset-inline-end:-14px;transform:rotate(14deg)}
+#wtip.gold{border-color:var(--gold);box-shadow:6px 6px 0 var(--ink)}
+#wtip.gold::after{border-top-color:var(--gold)}#wtip.gold.below::after{border-top-color:transparent;border-bottom-color:var(--gold)}
+#wtip.gold .tcr{display:block}
+.w.t10{cursor:help}.w.t10:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .t5{font-size:46px;font-weight:700;letter-spacing:-.02em}
 .t10{background:var(--gold);color:var(--on);padding:0 8px;font-weight:700;animation:shine 2.4s ease-in-out infinite}
 .mine{outline:3px dashed var(--red);outline-offset:3px}

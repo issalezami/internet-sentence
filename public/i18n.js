@@ -119,3 +119,11 @@ export const ONLINE_LABEL = {
   hi: "अभी ऑनलाइन", bn: "এখন অনলাইনে", id: "online sekarang", ms: "dalam talian sekarang", fil: "online ngayon", vi: "đang trực tuyến",
   th: "ออนไลน์ตอนนี้", zh: "人在线", ja: "人がオンライン", ko: "명 접속 중", sw: "mtandaoni sasa",
 };
+
+// Shown in the word card when the writer left no name.
+export const ANON_LABEL = {
+  en: "No name", ar: "بلا اسم", es: "Sin nombre", fr: "Sans nom", pt: "Sem nome", de: "Ohne Namen", it: "Senza nome",
+  ru: "Без имени", uk: "Без імені", pl: "Bez imienia", nl: "Zonder naam", tr: "İsimsiz", fa: "بی‌نام", ur: "بغیر نام",
+  hi: "बिना नाम", bn: "নাম ছাড়া", id: "Tanpa nama", ms: "Tanpa nama", fil: "Walang pangalan", vi: "Không tên",
+  th: "ไม่ระบุชื่อ", zh: "未署名", ja: "名前なし", ko: "이름 없음", sw: "Bila jina",
+};

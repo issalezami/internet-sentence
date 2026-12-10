@@ -1,5 +1,5 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -99,16 +99,82 @@ function renderCountries() {
 // ───────── sentence ─────────
 function wordHtml(w, isNew) {
   const cls = ['w', w.tier === 10 ? 't10' : w.tier === 5 ? 't5' : '', isNew ? 'new' : '', S.mine && S.mine.number === w.number ? 'mine' : ''].join(' ');
-  const by = `#${fmt(w.number)} ${flag(w.country)} ${w.handle ? '@' + w.handle : ''}`;
-  return `<span class="${cls}" title="${esc(by)}"><span class="fl" aria-hidden="true">${flag(w.country)}</span>${esc(w.word)}</span> `;
+  // Gold words can be reached with the keyboard too; the card shows on focus as well as on hover.
+  const focus = w.tier === 10 ? ' tabindex="0"' : '';
+  return `<span class="${cls}" data-n="${w.number}"${focus}><span class="fl" aria-hidden="true">${flag(w.country)}</span>${esc(w.word)}</span> `;
 }
 function renderWords(newFrom = Infinity) {
   $('words').innerHTML = S.words.map((w) => wordHtml(w, w.number >= newFrom)).join('');
+  tip.refresh();
   $('nextNo').textContent = '#' + fmt(S.total + 1);
   $('pTotal').textContent = fmt(S.total);
   renderEarlier();
   renderShare();
 }
+// ───────── word card: who wrote this word, and from where ─────────
+// One floating card for the whole sentence. Mouse/pen: shows on hover. Touch: shows on tap.
+// Keyboard: shows when a gold word is focused. Handles are user text, so they only ever go in via textContent.
+const tip = (() => {
+  const el = document.createElement('div');
+  el.id = 'wtip'; el.setAttribute('role', 'tooltip'); el.hidden = true;
+  el.innerHTML = '<img class="tcr" src="/icons/crown.webp" width="40" height="40" alt=""><span class="tfl"></span><div><bdi class="th"></bdi><div class="tc"></div><div class="tn mono" dir="ltr"></div></div>';
+  document.body.appendChild(el);
+  let cur = 0, timer = 0, lastPointer = 'mouse', openAtDown = 0;
+  const word = (n) => S.words.find((w) => w.number === n);
+  function place(target) {
+    const r = target.getBoundingClientRect(), tw = el.offsetWidth, th = el.offsetHeight, cx = r.left + r.width / 2;
+    const left = Math.min(Math.max(8, cx - tw / 2), innerWidth - tw - 8);
+    let top = r.top - th - 14, below = false;
+    if (top < 8) { top = r.bottom + 14; below = true; }
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+    el.style.setProperty('--ax', Math.min(Math.max(16, cx - left), tw - 16) + 'px');
+    el.classList.toggle('below', below);
+  }
+  function show(target) {
+    const w = word(+target.dataset.n);
+    if (!w) return hide();
+    cur = w.number; clearTimeout(timer);
+    el.classList.toggle('gold', w.tier === 10);
+    el.dir = RTL.includes(S.lang) ? 'rtl' : 'ltr';
+    el.querySelector('.tfl').textContent = flag(w.country);
+    const h = el.querySelector('.th');
+    h.textContent = w.handle ? '@' + w.handle : (ANON_LABEL[S.lang] || ANON_LABEL.en);
+    h.classList.toggle('anon', !w.handle);
+    el.querySelector('.tc').textContent = cname(w.country);
+    el.querySelector('.tn').textContent = '#' + fmt(w.number);
+    el.hidden = false; place(target);
+    requestAnimationFrame(() => el.classList.add('on'));
+  }
+  function hide() { cur = 0; el.classList.remove('on'); el.hidden = true; }
+  const words = $('words');
+  words.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; openAtDown = cur; });
+  words.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const t = e.target.closest('.w'); if (t) show(t);
+  });
+  words.addEventListener('pointerout', (e) => {
+    if (e.pointerType === 'touch') return;
+    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.w');
+    if (!to) hide();
+  });
+  words.addEventListener('click', (e) => {              // phones have no hover: tap a word to see it
+    if (lastPointer !== 'touch') return;
+    const t = e.target.closest('.w'); if (!t) return;
+    if (openAtDown === +t.dataset.n) return hide();   // second tap on the same word closes it
+    show(t); clearTimeout(timer); timer = setTimeout(hide, 4000);
+  });
+  words.addEventListener('focusin', (e) => { const t = e.target.closest('.w'); if (t) show(t); });
+  words.addEventListener('focusout', hide);
+  document.addEventListener('pointerdown', (e) => { if (!words.contains(e.target)) hide(); });
+  addEventListener('scroll', hide, { passive: true });
+  addEventListener('resize', hide);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  return {
+    // The sentence is redrawn on every poll; keep the card on the same word if it's still there.
+    refresh() { if (!cur) return; const t = words.querySelector(`[data-n="${cur}"]`); t ? show(t) : hide(); },
+  };
+})();
+
 function renderEarlier() {
   const before = Math.max(0, S.total - S.words.length);
   $('earlier').textContent = before ? S.t.earlier.replace('{n}', fmt(before)) : '';
