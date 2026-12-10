@@ -37,3 +37,30 @@ export const EXTRA = {
   zh: { confirming: "已收到付款——正在写入你的词…", payError: "出了点问题，请重试。" },
 };
 export const RTL = ['ar', 'fa', 'ur'];
+
+// Label for the optional name field on the purchase form.
+export const NAME_LABEL = {
+  en: "Your name or @handle (optional)", ar: "اسمك أو حسابك (اختياري)", es: "Tu nombre o @usuario (opcional)", fr: "Ton nom ou @pseudo (facultatif)",
+  pt: "Seu nome ou @usuário (opcional)", de: "Dein Name oder @Handle (optional)", it: "Il tuo nome o @utente (facoltativo)", ru: "Твоё имя или @ник (необязательно)",
+  uk: "Твоє ім’я або @нік (необов’язково)", pl: "Twoje imię lub @nick (opcjonalnie)", nl: "Je naam of @handle (optioneel)", tr: "Adın veya @kullanıcı adın (isteğe bağlı)",
+  fa: "نام یا حساب شما (اختیاری)", ur: "آپ کا نام یا اکاؤنٹ (اختیاری)", hi: "आपका नाम या @हैंडल (वैकल्पिक)", bn: "আপনার নাম বা @হ্যান্ডেল (ঐচ্ছিক)",
+  id: "Nama atau @akunmu (opsional)", ms: "Nama atau @akaun anda (pilihan)", fil: "Pangalan mo o @handle (opsyonal)", vi: "Tên hoặc @tài khoản của bạn (không bắt buộc)",
+  th: "ชื่อหรือ @บัญชีของคุณ (ไม่บังคับ)", zh: "你的名字或 @账号（选填）", ja: "名前または @アカウント（任意）", ko: "이름 또는 @계정 (선택)", sw: "Jina lako au @akaunti (si lazima)",
+};
+
+// Shown when the name has characters we don't allow.
+export const BAD_HANDLE = {
+  en: "Names can use letters, numbers, _ and . only (no spaces or links).", ar: "الاسم يقبل الحروف والأرقام و _ و . فقط (بدون مسافات أو روابط).",
+  es: "El nombre solo admite letras, números, _ y . (sin espacios ni enlaces).", fr: "Le nom n’accepte que lettres, chiffres, _ et . (sans espaces ni liens).",
+  pt: "O nome só aceita letras, números, _ e . (sem espaços nem links).", de: "Der Name darf nur Buchstaben, Zahlen, _ und . enthalten (keine Leerzeichen oder Links).",
+  it: "Il nome può contenere solo lettere, numeri, _ e . (niente spazi o link).", ru: "В имени можно использовать только буквы, цифры, _ и . (без пробелов и ссылок).",
+  uk: "В імені можна використовувати лише літери, цифри, _ і . (без пробілів і посилань).", pl: "Nazwa może zawierać tylko litery, cyfry, _ i . (bez spacji i linków).",
+  nl: "Een naam mag alleen letters, cijfers, _ en . bevatten (geen spaties of links).", tr: "Ad yalnızca harf, rakam, _ ve . içerebilir (boşluk veya bağlantı olmadan).",
+  fa: "نام فقط می‌تواند حرف، عدد، _ و . داشته باشد (بدون فاصله یا لینک).", ur: "نام میں صرف حروف، اعداد، _ اور . ہو سکتے ہیں (خالی جگہ یا لنک کے بغیر)۔",
+  hi: "नाम में केवल अक्षर, अंक, _ और . हो सकते हैं (बिना स्पेस या लिंक के)।", bn: "নামে শুধু অক্ষর, সংখ্যা, _ ও . থাকতে পারে (স্পেস বা লিংক ছাড়া)।",
+  id: "Nama hanya boleh berisi huruf, angka, _ dan . (tanpa spasi atau tautan).", ms: "Nama hanya boleh mengandungi huruf, nombor, _ dan . (tanpa ruang atau pautan).",
+  fil: "Mga titik, numero, _ at . lang ang puwede sa pangalan (walang espasyo o link).", vi: "Tên chỉ gồm chữ, số, _ và . (không có khoảng trắng hay liên kết).",
+  th: "ชื่อใช้ได้เฉพาะตัวอักษร ตัวเลข _ และ . (ไม่มีช่องว่างหรือลิงก์)", zh: "名字只能包含字母、数字、_ 和 .（不能有空格或链接）。",
+  ja: "名前に使えるのは文字・数字・_・. だけです（スペースやリンクは不可）。", ko: "이름에는 문자, 숫자, _ 및 . 만 쓸 수 있습니다(공백이나 링크 불가).",
+  sw: "Jina linaweza kuwa na herufi, namba, _ na . tu (bila nafasi wala viungo).",
+};

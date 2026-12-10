@@ -92,7 +92,7 @@ ${alternates}
 <p class="date">${esc(ui.updated)}</p>
 ${lang === 'en' ? '' : `<p class="note">${esc(ui.prevail)}</p>\n`}${body(blocks, lang, ui.soon)}</main>
 <footer><div class="bar"><span>${esc(ui.footer)} <span class="email">${esc(ui.soon)}</span></span>
-<nav aria-label="Legal">${PAGES.map((p) => `<a href="${pageHref(lang, p)}">${esc(ui[p])}</a>`).join('')}</nav></div></footer>
+<nav aria-label="Legal">${PAGES.map((p) => `<a href="${pageHref(lang, p)}">${esc(ui[p])}</a>`).join('')}</nav></div><p class="credit" dir="ltr">Flag emoji on some devices: <a href="https://github.com/twitter/twemoji" rel="noopener">Twemoji</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a></p></footer>
 <script src="/legal.js" defer></script>
 </body>
 </html>

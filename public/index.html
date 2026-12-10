@@ -15,7 +15,7 @@
 <style>
 :root{--bg:#16140F;--panel:#1F1C17;--ink:#F1EADB;--muted:#D9D1C2;--dim:#B9B1A3;--gold:#F2C14E;--red:#E0533D;--mint:#9ED9B8;--blue:#8FB8F2;--pink:#F4A7A0;--line:#6E675C}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk','Noto Sans','IBM Plex Sans Arabic','Noto Sans SC','Noto Sans JP','Noto Sans KR','Noto Sans Devanagari','Noto Sans Bengali','Noto Sans Thai',system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Twemoji Country Flags','Space Grotesk','Noto Sans','IBM Plex Sans Arabic','Noto Sans SC','Noto Sans JP','Noto Sans KR','Noto Sans Devanagari','Noto Sans Bengali','Noto Sans Thai',system-ui,sans-serif}
 a{color:var(--gold)}a:hover{color:#F8D98A}
 button,input,select{font-family:inherit}
 button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
@@ -143,6 +143,8 @@ label{font-weight:700;font-size:15px}
         <h2 data-t="addTitle"></h2>
         <label for="word" data-t="wordLabel"></label>
         <input id="word" class="field" type="text" dir="auto" maxlength="20" autocomplete="off">
+        <label for="handle" id="handleLabel"></label>
+        <input id="handle" class="field" type="text" dir="auto" maxlength="25" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="@yourname">
         <label for="country" data-t="yourCountry"></label>
         <select id="country" class="field" style="font-size:18px;font-weight:400"></select>
         <div class="tiers" role="group" id="tiers"></div>

@@ -1,5 +1,7 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
-import { KEYS, TR, EXTRA, RTL } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE } from './i18n.js';
+import { ensureFlags } from './flags.js';
+ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,6 +38,9 @@ function setLang(lang) {
   const t = {};
   KEYS.forEach((k, i) => (t[k] = TR[S.lang][i] ?? TR.en[i]));
   Object.assign(t, EXTRA.en, EXTRA[S.lang] || {});
+  t.nameLabel = NAME_LABEL[S.lang] || NAME_LABEL.en;
+  t.badHandle = BAD_HANDLE[S.lang] || BAD_HANDLE.en;
+  $('handleLabel').textContent = t.nameLabel;
   t.tiers = [t.tier1, t.tier2, t.tier3];
   t.notes = [t.note1, t.note2, t.note3];
   S.t = t;
@@ -138,7 +143,7 @@ function renderStats() {
   $('sRaised').textContent = '$' + fmt(s.raised_usd);
   $('sGold').textContent = fmt(s.gold_words);
   $('goldBox').hidden = !s.goldToday?.length;
-  $('gold').innerHTML = (s.goldToday || []).map((g) => `<div class="row"><span class="goldw">${esc(g.word)}</span><span class="mono" dir="ltr" style="font-size:14px;color:var(--muted)">${flag(g.country)} ${g.handle ? '@' + esc(g.handle) : ''}</span></div>`).join('');
+  $('gold').innerHTML = (s.goldToday || []).map((g) => `<div class="row"><span class="goldw">${esc(g.word)}</span><span class="mono" dir="ltr" style="font-size:14px;color:var(--muted)">${flag(g.country)} ${g.handle ? '<bdi>@' + esc(g.handle) + '</bdi>' : ''}</span></div>`).join('');
   const top = s.topCountries || [];
   $('topBox').hidden = !top.length;
   $('topTitle').textContent = S.t.topCountries.replace(/·.*$/, '').trim();
@@ -176,7 +181,9 @@ function renderShare() {
     ['Email', `mailto:?subject=${e(t.brand)}&body=${e(msg + ' ' + link)}`, '#F2C14E'],
   ];
   $('chips').innerHTML = list.map(([n, href, bg]) => `<a class="sh" href="${esc(href)}" target="_blank" rel="noopener" style="background:${bg}">${n}</a>`).join('');
+  $('chips').querySelectorAll('a').forEach((a) => a.addEventListener('click', sparkle));
   $('copy').onclick = async () => {
+    sparkle();
     try { await navigator.clipboard.writeText(link); } catch {}
     $('copy').textContent = t.copied;
     setTimeout(() => ($('copy').textContent = S.t.copy), 1800);
@@ -184,39 +191,100 @@ function renderShare() {
 }
 
 // ───────── music & sound ─────────
-const audio = { ctx: null, master: null, loop: null, on: false };
-function note(f, at, len, type, vol) {
+// Everything is synthesised with Web Audio, so there is nothing to download. Browsers only allow
+// sound after a tap, so the context is created ("unlocked") on the first tap: the music button,
+// or the add-word button (so the fanfare can play when the word lands after payment).
+const audio = { ctx: null, master: null, timer: 0, on: false, step: 0, next: 0, silent: null };
+const BPM = 112, EIGHTH = 60 / BPM / 2;
+// I–V–vi–IV in C: the "everyone sing along" progression.
+const CHORDS = [[261.6, 329.6, 392.0], [196.0, 246.9, 293.7], [220.0, 261.6, 329.6], [174.6, 220.0, 261.6]];
+const MELODY = [0, 1, 2, 1, 2, 1, 0, 2];
+
+function unlockAudio() {
+  try {
+    if (!audio.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audio.ctx = new AC();
+      audio.master = audio.ctx.createGain();
+      audio.master.gain.value = 0.55;
+      audio.master.connect(audio.ctx.destination);
+    }
+    // iPhone: Web Audio is muted by the silent switch unless the page plays as "media".
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    else if (!audio.silent) {
+      audio.silent = new Audio('data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==');
+      audio.silent.loop = true; audio.silent.play().catch(() => {});
+    }
+    if (audio.ctx.state === 'suspended') audio.ctx.resume();
+  } catch {}
+}
+function tone(f, at, len, type, vol) {
   const c = audio.ctx, o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.value = f;
   g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(vol, at + 0.02);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, at + len);
   o.connect(g); g.connect(audio.master); o.start(at); o.stop(at + len + 0.05);
 }
-function startMusic() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    audio.ctx = new AC();
-    audio.master = audio.ctx.createGain();
-    audio.master.gain.value = 0.5;
-    audio.master.connect(audio.ctx.destination);
-    const chords = [[261.6, 329.6, 392, 493.9], [220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6], [196, 246.9, 293.7, 349.2]];
-    let step = 0;
-    audio.loop = setInterval(() => {
-      const t = audio.ctx.currentTime + 0.05, ch = chords[Math.floor(step / 8) % 4];
-      note(ch[[0, 1, 2, 3, 2, 1, 2, 3][step % 8]] * 2, t, 0.35, 'triangle', 0.07);
-      if (step % 8 === 0) note(ch[0] / 2, t, 1.8, 'sine', 0.12);
-      if (step % 4 === 2) note(90, t, 0.12, 'square', 0.015);
-      step++;
-    }, 230);
-    audio.on = true;
-  } catch { audio.on = false; }
+function kick(at) {
+  const c = audio.ctx, o = c.createOscillator(), g = c.createGain();
+  o.frequency.setValueAtTime(140, at); o.frequency.exponentialRampToValueAtTime(45, at + 0.18);
+  g.gain.setValueAtTime(0.22, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+  o.connect(g); g.connect(audio.master); o.start(at); o.stop(at + 0.25);
 }
-function stopMusic() { clearInterval(audio.loop); try { audio.ctx?.close(); } catch {} audio.ctx = null; audio.on = false; }
-function blip(tier) {
+let noiseBuf = null;
+function hat(at, vol) {
+  const c = audio.ctx;
+  if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate * 0.05, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const src = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain();
+  src.buffer = noiseBuf; hp.type = 'highpass'; hp.frequency.value = 7000;
+  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.04);
+  src.connect(hp); hp.connect(g); g.connect(audio.master); src.start(at);
+}
+function playStep(s, at) {
+  const bar = Math.floor(s / 8), i = s % 8, ch = CHORDS[bar % 4];
+  tone(ch[MELODY[i]] * 2, at, 0.32, 'triangle', 0.06);           // bright arpeggio
+  if (i === 0) { ch.forEach((f) => tone(f, at, EIGHTH * 7.5, 'sine', 0.035)); tone(ch[0] / 2, at, EIGHTH * 7, 'sine', 0.11); } // pad + bass
+  if (i === 4) tone(ch[0] / 2, at, EIGHTH * 3, 'sine', 0.08);
+  if (bar >= 2 && (i === 0 || i === 4)) kick(at);                  // the beat comes in after two bars
+  if (bar >= 2 && i % 2 === 1) hat(at, 0.05);
+}
+// Look-ahead scheduler: timers are only used to queue notes ~0.2 s ahead on the audio clock,
+// so the rhythm stays steady even when the page is busy.
+function schedule() {
+  while (audio.next < audio.ctx.currentTime + 0.2) { playStep(audio.step++, audio.next); audio.next += EIGHTH; }
+}
+function startMusic() {
+  unlockAudio();
   if (!audio.ctx) return;
+  audio.step = 0; audio.next = audio.ctx.currentTime + 0.08;
+  clearInterval(audio.timer); audio.timer = setInterval(schedule, 50);
+  audio.on = true; store.set('music', 'on');
+}
+function stopMusic() { clearInterval(audio.timer); audio.on = false; store.set('music', 'off'); }
+document.addEventListener('visibilitychange', () => {   // no music from a background tab
+  if (!audio.ctx) return;
+  if (document.hidden) audio.ctx.suspend(); else { audio.ctx.resume(); if (audio.on) audio.next = audio.ctx.currentTime + 0.08; }
+});
+function blip(tier) {
+  if (!audio.ctx || audio.ctx.state !== 'running') return;
   const t = audio.ctx.currentTime + 0.02;
-  (tier === 10 ? [784, 988, 1175, 1568] : tier === 5 ? [659, 880, 1047] : [880]).forEach((f, i) => note(f, t + i * 0.08, 0.3, 'sine', 0.1));
+  (tier === 10 ? [784, 988, 1175, 1568] : tier === 5 ? [659, 880, 1047] : [880]).forEach((f, i) => tone(f, t + i * 0.08, 0.3, 'sine', 0.1));
+}
+/** Your word is in: a short rising fanfare that ends on a big chord — the "now share it" moment. */
+function fanfare() {
+  unlockAudio();
+  if (!audio.ctx) return;
+  const t = audio.ctx.currentTime + 0.05;
+  [523.3, 659.3, 784, 1046.5].forEach((f, i) => tone(f, t + i * 0.11, 0.35, 'triangle', 0.12));
+  [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f) => tone(f, t + 0.48, 1.6, 'sine', 0.07));
+  kick(t + 0.48);
+}
+/** A small sparkle when someone taps a share button. */
+function sparkle() {
+  if (!audio.ctx || audio.ctx.state !== 'running') return;
+  const t = audio.ctx.currentTime + 0.01;
+  [1568, 2093, 2637].forEach((f, i) => tone(f, t + i * 0.05, 0.18, 'sine', 0.06));
 }
 function renderSound() {
   $('sound').setAttribute('aria-pressed', String(audio.on));
@@ -225,6 +293,11 @@ function renderSound() {
   $('soundLabel').textContent = audio.on ? S.t.soundOn : S.t.soundOff;
 }
 $('sound').onclick = () => { audio.on ? stopMusic() : startMusic(); renderSound(); };
+// Music was on last visit: start again on the first tap anywhere (browsers need that tap).
+if (store.get('music') === 'on') {
+  const resume = () => { if (!audio.on) { startMusic(); renderSound(); } };
+  document.addEventListener('pointerdown', resume, { once: true, capture: true });
+}
 
 // ───────── live feed ─────────
 function toast(w) {
@@ -295,20 +368,33 @@ function initPaddle() {
   S.paddleReady = true;
 }
 
+// Same rule as the server: letters of any script, digits, _ and . — up to 24, no spaces or links.
+function cleanHandle(raw) {
+  const h = raw.trim().replace(/^@+/, '');
+  if (!h) return null;
+  return /^[\p{L}\p{N}_](?:[\p{L}\p{N}_]|\.(?!\.)){0,22}[\p{L}\p{N}_]?$/u.test(h) && !h.endsWith('.') ? h : false;
+}
 async function addWord() {
   showError(null);
   const word = S.draft.replace(/\s+/g, '').slice(0, 20);
   if (!word) return $('word').focus();
+  const handle = cleanHandle($('handle').value);
+  if (handle === false) { $('handle').focus(); return showError('badHandle'); }
   initPaddle();
   if (!S.paddleReady) return showError('notReady');
   setBusy(true);
   try {
     const res = await fetch('/api/orders', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ word, tier: S.tier, country: S.country, lang: S.lang }),
+      body: JSON.stringify({ word, tier: S.tier, country: S.country, lang: S.lang, handle }),
     });
     const data = await res.json();
-    if (!res.ok) { setBusy(false); return showError(data.error === 'payments_not_configured' ? 'notReady' : 'payError'); }
+    if (!res.ok) {
+      setBusy(false);
+      if (data.error === 'bad_handle') { $('handle').focus(); return showError('badHandle'); }
+      return showError(data.error === 'payments_not_configured' ? 'notReady' : 'payError');
+    }
+    store.set('handle', handle || '');
     S.orderId = data.orderId;
     window.Paddle.Checkout.open({
       items: [{ priceId: data.priceId, quantity: 1 }],
@@ -317,7 +403,7 @@ async function addWord() {
     });
   } catch { setBusy(false); showError('payError'); }
 }
-$('addBtn').onclick = addWord;
+$('addBtn').onclick = () => { unlockAudio(); addWord(); };
 
 /** After payment, Paddle tells our server by webhook. We wait for the word to exist (usually 1–5 s). */
 async function waitForWord() {
@@ -349,7 +435,7 @@ function celebrate() {
   const colors = ['#F2C14E', '#E0533D', '#9ED9B8', '#8FB8F2', '#F4A7A0'];
   $('confetti').innerHTML = Array.from({ length: 24 }, (_, i) => `<span class="conf" style="left:${(i * 41) % 100}%;background:${colors[i % 5]};animation-delay:${(i % 6) * 0.07}s"></span>`).join('');
   setTimeout(() => ($('confetti').innerHTML = ''), 1800);
-  blip(10);
+  fanfare();
 }
 
 // ───────── decoration ─────────
@@ -363,6 +449,7 @@ function decorate() {
 // ───────── start ─────────
 (async function start() {
   S.country = store.get('country') || 'OM';
+  $('handle').value = store.get('handle') ? '@' + store.get('handle') : '';
   decorate();
   renderLangSelect();
   setLang(pickLang());

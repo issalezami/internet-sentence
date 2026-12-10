@@ -21,3 +21,4 @@ footer nav{display:flex;gap:16px;flex-wrap:wrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .lang select{min-height:44px;background:var(--bg);color:var(--ink);border:3px solid var(--ink);padding:0 8px;font:inherit;font-weight:700;cursor:pointer}
 .note{border:2px dashed var(--line);padding:10px 14px;font-size:14px}
+.credit{max-width:760px;margin:8px auto 0;padding:0 20px;font-size:12px;color:var(--muted)}

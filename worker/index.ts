@@ -87,8 +87,9 @@ function parseWordInput(raw: unknown): WordInput {
   const lang = typeof r.lang === 'string' && LANGS.has(r.lang) ? r.lang : 'en';
   let handle: string | null = null;
   if (typeof r.handle === 'string' && r.handle.trim()) {
-    handle = r.handle.trim().replace(/^@/, '');
-    if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) throw new HttpError(400, 'bad_handle');
+    handle = r.handle.trim().replace(/^@+/, '');
+    // Any script's letters, digits, _ and . (Instagram/TikTok style), up to 24; never a link.
+    if (!/^[\p{L}\p{N}_](?:[\p{L}\p{N}_]|\.(?!\.)){0,22}[\p{L}\p{N}_]?$/u.test(handle) || handle.endsWith('.')) throw new HttpError(400, 'bad_handle');
   }
   return { word, tier, handle, country, lang };
 }
