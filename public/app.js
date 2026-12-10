@@ -1,5 +1,5 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -43,6 +43,7 @@ function setLang(lang) {
   FREE_KEYS.forEach((k, i) => (t[k] = fr[i] ?? FREE_T.en[i]));
   t.themeNames = THEME_NAMES[S.lang] || THEME_NAMES.en;
   t.badHandle = BAD_HANDLE[S.lang] || BAD_HANDLE.en;
+  t.hover = HOVER_GOLD[S.lang] || HOVER_GOLD.en;
   $('handleLabel').textContent = t.nameLabel;
   t.tiers = [t.tier1, t.tier2, t.tier3];
   t.notes = [t.note1, t.note2, t.note3];
@@ -112,7 +113,7 @@ function renderWords(newFrom = Infinity) {
   renderShare();
 }
 // ───────── word card: who wrote this word, and from where ─────────
-// One floating card for the whole sentence. Mouse/pen: shows on hover. Touch: shows on tap.
+// One floating card for the whole sentence, for gold words only. Mouse/pen: shows on hover. Touch: shows on tap.
 // Keyboard: shows when a gold word is focused. Handles are user text, so they only ever go in via textContent.
 const tip = (() => {
   const el = document.createElement('div');
@@ -150,20 +151,20 @@ const tip = (() => {
   words.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; openAtDown = cur; });
   words.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
-    const t = e.target.closest('.w'); if (t) show(t);
+    const t = e.target.closest('.w.t10'); if (t) show(t);
   });
   words.addEventListener('pointerout', (e) => {
     if (e.pointerType === 'touch') return;
-    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.w');
+    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.w.t10');
     if (!to) hide();
   });
   words.addEventListener('click', (e) => {              // phones have no hover: tap a word to see it
     if (lastPointer !== 'touch') return;
-    const t = e.target.closest('.w'); if (!t) return;
+    const t = e.target.closest('.w.t10'); if (!t) return hide();
     if (openAtDown === +t.dataset.n) return hide();   // second tap on the same word closes it
     show(t); clearTimeout(timer); timer = setTimeout(hide, 4000);
   });
-  words.addEventListener('focusin', (e) => { const t = e.target.closest('.w'); if (t) show(t); });
+  words.addEventListener('focusin', (e) => { const t = e.target.closest('.w.t10'); if (t) show(t); });
   words.addEventListener('focusout', hide);
   document.addEventListener('pointerdown', (e) => { if (!words.contains(e.target)) hide(); });
   addEventListener('scroll', hide, { passive: true });

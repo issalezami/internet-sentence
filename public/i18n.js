@@ -127,3 +127,15 @@ export const ANON_LABEL = {
   hi: "बिना नाम", bn: "নাম ছাড়া", id: "Tanpa nama", ms: "Tanpa nama", fil: "Walang pangalan", vi: "Không tên",
   th: "ไม่ระบุชื่อ", zh: "未署名", ja: "名前なし", ko: "이름 없음", sw: "Bila jina",
 };
+
+// Hint above the sentence: only gold words show their writer's card.
+export const HOVER_GOLD = {
+  en: "Hover a gold word to see who wrote it", ar: "مرّر على الكلمة الذهبية لترى من كتبها", es: "Pasa el cursor sobre una palabra dorada para ver quién la escribió",
+  fr: "Survolez un mot doré pour voir qui l’a écrit", pt: "Passe o mouse sobre uma palavra dourada para ver quem a escreveu", de: "Fahre über ein goldenes Wort, um zu sehen, wer es geschrieben hat",
+  it: "Passa sopra una parola d’oro per vedere chi l’ha scritta", ru: "Наведите на золотое слово, чтобы увидеть, кто его написал", uk: "Наведіть на золоте слово, щоб побачити, хто його написав",
+  pl: "Najedź na złote słowo, aby zobaczyć, kto je napisał", nl: "Beweeg over een gouden woord om te zien wie het schreef", tr: "Kimin yazdığını görmek için altın bir kelimenin üzerine gelin",
+  fa: "روی یک واژهٔ طلایی بروید تا ببینید چه کسی آن را نوشته", ur: "سنہری لفظ پر کرسر لے جائیں اور دیکھیں کس نے لکھا", hi: "सुनहरे शब्द पर होवर करें और देखें किसने लिखा",
+  bn: "সোনালি শব্দের ওপর রাখুন, দেখুন কে লিখেছে", id: "Arahkan ke kata emas untuk melihat siapa penulisnya", ms: "Halakan ke perkataan emas untuk melihat siapa penulisnya",
+  fil: "I-hover ang gintong salita para makita kung sino ang sumulat", vi: "Di chuột lên từ vàng để xem ai đã viết", th: "ชี้ที่คำสีทองเพื่อดูว่าใครเขียน",
+  zh: "将鼠标悬停在金色词语上，查看是谁写的", ja: "金色の言葉にカーソルを合わせると、書いた人が見られます", ko: "금색 단어에 마우스를 올리면 누가 썼는지 볼 수 있어요", sw: "Weka kishale juu ya neno la dhahabu kuona aliyeliandika",
+};
