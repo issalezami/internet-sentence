@@ -1,5 +1,5 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_LABEL } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -41,11 +41,13 @@ function setLang(lang) {
   t.nameLabel = NAME_LABEL[S.lang] || NAME_LABEL.en;
   const fr = FREE_T[S.lang] || FREE_T.en;
   FREE_KEYS.forEach((k, i) => (t[k] = fr[i] ?? FREE_T.en[i]));
+  [t.themeLight, t.themeDark] = THEME_LABEL[S.lang] || THEME_LABEL.en;
   t.badHandle = BAD_HANDLE[S.lang] || BAD_HANDLE.en;
   $('handleLabel').textContent = t.nameLabel;
   t.tiers = [t.tier1, t.tier2, t.tier3];
   t.notes = [t.note1, t.note2, t.note3];
   S.t = t;
+  renderThemeBtn();
   const dir = RTL.includes(S.lang) ? 'rtl' : 'ltr';
   document.documentElement.lang = S.lang;
   $('root').dir = dir;
@@ -425,7 +427,7 @@ async function addWord() {
     window.Paddle.Checkout.open({
       items: [{ priceId: data.priceId, quantity: 1 }],
       customData: { order_id: data.orderId },
-      settings: { displayMode: 'overlay', theme: 'dark', locale: PADDLE_LOCALES.has(S.lang) ? S.lang : S.lang === 'zh' ? 'zh-Hans' : 'en' },
+      settings: { displayMode: 'overlay', theme: theme() === 'light' ? 'light' : 'dark', locale: PADDLE_LOCALES.has(S.lang) ? S.lang : S.lang === 'zh' ? 'zh-Hans' : 'en' },
     });
   } catch { setBusy(false); showError('payError'); }
 }
@@ -461,7 +463,7 @@ function loadTurnstile() {
     document.head.appendChild(sc);
   }).then(() => {
     ts.id = window.turnstile.render('#tsBox', {
-      sitekey: key, appearance: 'interaction-only', theme: 'dark', language: S.lang,
+      sitekey: key, appearance: 'interaction-only', theme: theme() === 'light' ? 'light' : 'dark', language: S.lang,
       callback: (tok) => { ts.token = tok; ts.waiters.splice(0).forEach((w) => w(tok)); },
       'expired-callback': () => (ts.token = null),
       'error-callback': () => (ts.token = null),
@@ -526,6 +528,27 @@ function decorate() {
   $('flags').innerHTML = `<span>${f}</span><span>${f}</span>`;
 }
 
+// ───────── light / dark ─────────
+// The inline script in <head> already applied the saved choice (or the device setting) before
+// the first paint. This keeps the toggle in sync and follows the device if no choice was made.
+const theme = () => document.documentElement.dataset.theme || 'dark';
+function applyTheme(t, animate) {
+  const html = document.documentElement;
+  if (animate && !REDUCED) { html.classList.add('theming'); setTimeout(() => html.classList.remove('theming'), 400); }
+  html.dataset.theme = t;
+  $('themeColor').setAttribute('content', t === 'light' ? '#F6F0E3' : '#16140F');
+  renderThemeBtn();
+}
+function renderThemeBtn() {
+  const light = theme() === 'light';
+  $('sunIco').style.display = light ? 'none' : '';   // dark now → show the sun ("go light")
+  $('moonIco').style.display = light ? '' : 'none';
+  const label = light ? S.t.themeDark : S.t.themeLight;
+  if (label) { $('themeBtn').setAttribute('aria-label', label); $('themeBtn').title = label; }
+}
+$('themeBtn').onclick = () => { const t = theme() === 'light' ? 'dark' : 'light'; store.set('theme', t); applyTheme(t, true); sparkle(); };
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => { if (!store.get('theme')) applyTheme(e.matches ? 'light' : 'dark', true); });
+
 // ───────── motion ─────────
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.documentElement.classList.add('js');
@@ -560,6 +583,7 @@ function setupMotion() {
 
 // ───────── start ─────────
 (async function start() {
+  applyTheme(theme());
   setupMotion();
   S.country = store.get('country') || 'OM';
   $('handle').value = store.get('handle') ? '@' + store.get('handle') : '';

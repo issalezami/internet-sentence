@@ -94,3 +94,13 @@ export const FREE_T = {
   ko: ["인터넷의 모든 사람은 단어 하나를 가집니다 — 무료로. 당신의 이름과 함께 문장에 영원히 남습니다.", "인터넷 전체가 함께 무언가를 쓸 수 있을까요? 첫 단어는 무료이고, 큰 단어와 골드 단어는 5달러와 10달러입니다. 상품도 꼼수도 없이 — 인류가 쓴 가장 긴 문장, 한 사람당 한 단어.", "무료", "기기당 무료 단어 하나. 당신의 이름과 함께 문장에 영원히 더해집니다.", "내 단어 추가 — 무료", "무료 단어가 추가되었어요. 다음 단어는 크게, 또는 골드로 만들어 보세요.", "이 기기는 이미 무료 단어를 추가했어요. 큰 단어와 골드 단어는 누구나 추가할 수 있어요.", "오늘 이 네트워크에서 무료 단어가 너무 많이 추가됐어요. 내일 다시 시도하거나 큰 단어나 골드를 선택하세요.", "간단한 확인을 마친 뒤 다시 시도해 주세요.", "허용되지 않는 단어예요. 다른 단어를 써 보세요."],
   sw: ["Kila mtu kwenye intaneti ana neno moja — bure. Linabaki kwenye sentensi milele, pamoja na jina lako.", "Je, intaneti nzima inaweza kuandika kitu pamoja? Neno lako la kwanza ni bure; maneno makubwa na ya dhahabu ni $5 na $10. Hakuna zawadi wala hila — ni sentensi ndefu zaidi kuwahi kuandikwa na binadamu, neno moja kutoka kwa kila mmoja wetu.", "Bure", "Neno moja la bure kwa kila kifaa. Linaingia kwenye sentensi milele, pamoja na jina lako.", "Ongeza neno langu — bure", "Neno lako la bure limeongezwa. Fanya linalofuata KUBWA au la DHAHABU.", "Kifaa hiki tayari kimeongeza neno lake la bure. Maneno makubwa na ya dhahabu yako wazi kwa kila mtu.", "Maneno mengi mno ya bure kutoka mtandao huu leo. Jaribu kesho, au chagua kubwa au dhahabu.", "Kamilisha ukaguzi mfupi, kisha jaribu tena.", "Neno hilo haliruhusiwi. Jaribu jingine."],
 };
+
+// Theme toggle button label: [switch to light, switch to dark].
+export const THEME_LABEL = {
+  en: ["Light mode", "Dark mode"], ar: ["الوضع الفاتح", "الوضع الداكن"], es: ["Modo claro", "Modo oscuro"], fr: ["Mode clair", "Mode sombre"],
+  pt: ["Modo claro", "Modo escuro"], de: ["Heller Modus", "Dunkler Modus"], it: ["Modalità chiara", "Modalità scura"], ru: ["Светлая тема", "Тёмная тема"],
+  uk: ["Світла тема", "Темна тема"], pl: ["Tryb jasny", "Tryb ciemny"], nl: ["Lichte modus", "Donkere modus"], tr: ["Açık mod", "Koyu mod"],
+  fa: ["حالت روشن", "حالت تیره"], ur: ["روشن موڈ", "تاریک موڈ"], hi: ["लाइट मोड", "डार्क मोड"], bn: ["লাইট মোড", "ডার্ক মোড"],
+  id: ["Mode terang", "Mode gelap"], ms: ["Mod cerah", "Mod gelap"], fil: ["Light mode", "Dark mode"], vi: ["Chế độ sáng", "Chế độ tối"],
+  th: ["โหมดสว่าง", "โหมดมืด"], zh: ["浅色模式", "深色模式"], ja: ["ライトモード", "ダークモード"], ko: ["라이트 모드", "다크 모드"], sw: ["Hali ya mwanga", "Hali ya giza"],
+};

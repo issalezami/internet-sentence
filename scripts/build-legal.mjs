@@ -81,6 +81,7 @@ for (const lang of langs) {
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 ${alternates}
 <link rel="stylesheet" href="${FONTS}">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch(e){}</script>
 <link rel="stylesheet" href="/legal.css">
 </head>
 <body>
