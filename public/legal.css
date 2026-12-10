@@ -1,5 +1,3 @@
-:root{--bg:#16140F;--panel:#1F1C17;--ink:#F1EADB;--muted:#D9D1C2;--gold:#F2C14E;--gold-t:#F2C14E;--hover:#F8D98A;--red:#E0533D;--line:#6E675C;--focus:#9ED9B8;--on:#16140F;color-scheme:dark}
-[data-theme=light]{--bg:#F6F0E3;--panel:#FFFCF4;--ink:#1D1A15;--muted:#4A443A;--gold-t:#8A5B00;--hover:#5E3E00;--line:#B4AA98;--focus:#1F7A50;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk','Noto Sans','IBM Plex Sans Arabic','Noto Sans SC','Noto Sans JP','Noto Sans KR','Noto Sans Devanagari','Noto Sans Bengali','Noto Sans Thai',system-ui,sans-serif;line-height:1.65}
 a{color:var(--gold-t)}a:hover{color:var(--hover)}

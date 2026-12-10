@@ -1,5 +1,5 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_LABEL, ONLINE_LABEL } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -41,7 +41,7 @@ function setLang(lang) {
   t.nameLabel = NAME_LABEL[S.lang] || NAME_LABEL.en;
   const fr = FREE_T[S.lang] || FREE_T.en;
   FREE_KEYS.forEach((k, i) => (t[k] = fr[i] ?? FREE_T.en[i]));
-  [t.themeLight, t.themeDark] = THEME_LABEL[S.lang] || THEME_LABEL.en;
+  t.themeNames = THEME_NAMES[S.lang] || THEME_NAMES.en;
   t.badHandle = BAD_HANDLE[S.lang] || BAD_HANDLE.en;
   $('handleLabel').textContent = t.nameLabel;
   t.tiers = [t.tier1, t.tier2, t.tier3];
@@ -428,7 +428,7 @@ async function addWord() {
     window.Paddle.Checkout.open({
       items: [{ priceId: data.priceId, quantity: 1 }],
       customData: { order_id: data.orderId },
-      settings: { displayMode: 'overlay', theme: theme() === 'light' ? 'light' : 'dark', locale: PADDLE_LOCALES.has(S.lang) ? S.lang : S.lang === 'zh' ? 'zh-Hans' : 'en' },
+      settings: { displayMode: 'overlay', theme: ['paper', 'desert', 'rose'].includes(theme()) ? 'light' : 'dark', locale: PADDLE_LOCALES.has(S.lang) ? S.lang : S.lang === 'zh' ? 'zh-Hans' : 'en' },
     });
   } catch { setBusy(false); showError('payError'); }
 }
@@ -464,7 +464,7 @@ function loadTurnstile() {
     document.head.appendChild(sc);
   }).then(() => {
     ts.id = window.turnstile.render('#tsBox', {
-      sitekey: key, appearance: 'interaction-only', theme: theme() === 'light' ? 'light' : 'dark', language: S.lang,
+      sitekey: key, appearance: 'interaction-only', theme: ['paper', 'desert', 'rose'].includes(theme()) ? 'light' : 'dark', language: S.lang,
       callback: (tok) => { ts.token = tok; ts.waiters.splice(0).forEach((w) => w(tok)); },
       'expired-callback': () => (ts.token = null),
       'error-callback': () => (ts.token = null),
@@ -560,26 +560,50 @@ document.addEventListener('visibilitychange', () => {
   else connectOnline();
 });
 
-// ───────── light / dark ─────────
-// The inline script in <head> already applied the saved choice (or the device setting) before
-// the first paint. This keeps the toggle in sync and follows the device if no choice was made.
-const theme = () => document.documentElement.dataset.theme || 'dark';
+// ───────── themes ─────────
+// Six themes (colours in /themes.css). The inline script in <head> applied the saved choice, or
+// Night/Paper by the device setting, before the first paint. Saved only when the visitor picks.
+const THEMES = [
+  // id, page colour (browser bar), swatch ring, swatch dot
+  ['night', '#16140F', '#F1EADB', '#F2C14E'], ['paper', '#F6F0E3', '#1D1A15', '#F2C14E'],
+  ['ocean', '#0D1B2A', '#EAF2FF', '#6FE3C1'], ['desert', '#F3E4C9', '#2A1A10', '#E9A53F'],
+  ['rose', '#FBEEF1', '#2B1620', '#F49AB5'], ['forest', '#0E1A13', '#EAF4EC', '#8EE3B0'],
+];
+const theme = () => document.documentElement.dataset.theme || 'night';
 function applyTheme(t, animate) {
   const html = document.documentElement;
   if (animate && !REDUCED) { html.classList.add('theming'); setTimeout(() => html.classList.remove('theming'), 400); }
   html.dataset.theme = t;
-  $('themeColor').setAttribute('content', t === 'light' ? '#F6F0E3' : '#16140F');
+  $('themeColor').setAttribute('content', (THEMES.find((x) => x[0] === t) || THEMES[0])[1]);
   renderThemeBtn();
 }
 function renderThemeBtn() {
-  const light = theme() === 'light';
-  $('sunIco').style.display = light ? 'none' : '';   // dark now → show the sun ("go light")
-  $('moonIco').style.display = light ? '' : 'none';
-  const label = light ? S.t.themeDark : S.t.themeLight;
-  if (label) { $('themeBtn').setAttribute('aria-label', label); $('themeBtn').title = label; }
+  const names = S.t.themeNames;
+  if (!names) return;
+  $('themeBtn').setAttribute('aria-label', names[0]);
+  $('themeBtn').title = names[0];
+  $('themeMenu').setAttribute('aria-label', names[0]);
+  $('themeMenu').innerHTML = THEMES.map(([id, bg, ring, dot], i) =>
+    `<button type="button" class="swatch" data-theme-id="${id}" aria-pressed="${id === theme()}"><i style="background:${bg};border-color:${ring};--sw-acc:${dot}" aria-hidden="true"></i>${esc(names[i + 1])}</button>`).join('');
 }
-$('themeBtn').onclick = () => { const t = theme() === 'light' ? 'dark' : 'light'; store.set('theme', t); applyTheme(t, true); sparkle(); };
-matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => { if (!store.get('theme')) applyTheme(e.matches ? 'light' : 'dark', true); });
+function toggleThemeMenu(open) {
+  const m = $('themeMenu');
+  open = open ?? m.hidden;
+  m.hidden = !open;
+  $('themeBtn').setAttribute('aria-expanded', String(open));
+  if (open) m.querySelector('[aria-pressed=true]')?.focus();
+}
+$('themeBtn').onclick = (e) => { e.stopPropagation(); toggleThemeMenu(); };
+$('themeMenu').onclick = (e) => {
+  const b = e.target.closest('[data-theme-id]');
+  if (!b) return;
+  const t = b.dataset.themeId;
+  store.set('theme', t); applyTheme(t, true); sparkle();
+  toggleThemeMenu(false); $('themeBtn').focus();
+};
+document.addEventListener('click', (e) => { if (!$('themeMenu').hidden && !e.target.closest('.themepick')) toggleThemeMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('themeMenu').hidden) { toggleThemeMenu(false); $('themeBtn').focus(); } });
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => { if (!store.get('theme')) applyTheme(e.matches ? 'paper' : 'night', true); });
 
 // ───────── motion ─────────
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;

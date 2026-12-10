@@ -81,7 +81,8 @@ for (const lang of langs) {
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 ${alternates}
 <link rel="stylesheet" href="${FONTS}">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch(e){}</script>
+<script>try{var t=localStorage.getItem('theme');t={light:'paper',dark:'night'}[t]||t;if(!/^(night|paper|ocean|desert|rose|forest)$/.test(t||''))t=matchMedia('(prefers-color-scheme: light)').matches?'paper':'night';document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="/themes.css">
 <link rel="stylesheet" href="/legal.css">
 </head>
 <body>

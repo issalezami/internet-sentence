@@ -1,0 +1,28 @@
+/* Colour themes for every page. The page sets <html data-theme="…"> before first paint.
+   Accent fills (gold, mint, …) stay bright; *-t variants are the same accents as TEXT,
+   darkened on light themes so they stay readable (all text ≥ 4.5:1 contrast).
+   --on = text colour on top of an accent fill. */
+:root,[data-theme=night]{--bg:#16140F;--panel:#1F1C17;--ink:#F1EADB;--muted:#D9D1C2;--dim:#B9B1A3;--line:#6E675C;
+  --gold:#F2C14E;--red:#E0533D;--mint:#9ED9B8;--blue:#8FB8F2;--pink:#F4A7A0;
+  --gold-t:#F2C14E;--red-t:#EC6B55;--mint-t:#9ED9B8;--pink-t:#F4A7A0;--on:#16140F;
+  --ghost:#2C2822;--meter:#3A3631;--hover:#F8D98A;--focus:#9ED9B8;--shadow:rgba(0,0,0,.45);color-scheme:dark}
+[data-theme=paper]{--bg:#F6F0E3;--panel:#FFFCF4;--ink:#1D1A15;--muted:#4A443A;--dim:#625B4F;--line:#B4AA98;
+  --gold:#F2C14E;--red:#E0533D;--mint:#8FD4B0;--blue:#8FB8F2;--pink:#F4A7A0;
+  --gold-t:#8A5B00;--red-t:#B3321D;--mint-t:#1F7A50;--pink-t:#A8322A;--on:#16140F;
+  --ghost:#E8DFCC;--meter:#E4DACA;--hover:#5E3E00;--focus:#1F7A50;--shadow:rgba(60,40,10,.22);color-scheme:light}
+[data-theme=ocean]{--bg:#0D1B2A;--panel:#132538;--ink:#EAF2FF;--muted:#C9D6EA;--dim:#A3B4CC;--line:#4A5F7E;
+  --gold:#F2C14E;--red:#FF6B5A;--mint:#6FE3C1;--blue:#7FB2FF;--pink:#FF9EC0;
+  --gold-t:#F2C14E;--red-t:#FF7A6B;--mint-t:#6FE3C1;--pink-t:#FFA3C4;--on:#0D1B2A;
+  --ghost:#1A2D45;--meter:#24395A;--hover:#F8D98A;--focus:#6FE3C1;--shadow:rgba(0,0,0,.5);color-scheme:dark}
+[data-theme=desert]{--bg:#F3E4C9;--panel:#FBF2E0;--ink:#2A1A10;--muted:#57402F;--dim:#6B5341;--line:#B99877;
+  --gold:#E9A53F;--red:#C2502E;--mint:#7FC8A9;--blue:#7FA8D9;--pink:#E9A08F;
+  --gold-t:#7A4800;--red-t:#9C3418;--mint-t:#1E6B4B;--pink-t:#963828;--on:#2A1A10;
+  --ghost:#E8D3AF;--meter:#E3CBA4;--hover:#5A3300;--focus:#1E6B4B;--shadow:rgba(90,50,10,.25);color-scheme:light}
+[data-theme=rose]{--bg:#FBEEF1;--panel:#FFF8F9;--ink:#2B1620;--muted:#5B3F4B;--dim:#6C5060;--line:#C9A3B1;
+  --gold:#F2C14E;--red:#E0466A;--mint:#8FD4B0;--blue:#9DB8F2;--pink:#F49AB5;
+  --gold-t:#855700;--red-t:#AE2348;--mint-t:#1F7550;--pink-t:#A3244D;--on:#2B1620;
+  --ghost:#F2DCE2;--meter:#EFD5DC;--hover:#5E3E00;--focus:#AE2348;--shadow:rgba(90,20,50,.2);color-scheme:light}
+[data-theme=forest]{--bg:#0E1A13;--panel:#14251B;--ink:#EAF4EC;--muted:#C7D9CC;--dim:#A1B8A8;--line:#4D6656;
+  --gold:#F2C14E;--red:#F06A4D;--mint:#8EE3B0;--blue:#8FC3F2;--pink:#F4A7A0;
+  --gold-t:#F2C14E;--red-t:#F47A5E;--mint-t:#8EE3B0;--pink-t:#F7AFA8;--on:#0E1A13;
+  --ghost:#1B2E23;--meter:#25402F;--hover:#F8D98A;--focus:#8EE3B0;--shadow:rgba(0,0,0,.5);color-scheme:dark}

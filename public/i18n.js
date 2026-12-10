@@ -95,14 +95,21 @@ export const FREE_T = {
   sw: ["Kila mtu kwenye intaneti ana neno moja — bure. Linabaki kwenye sentensi milele, pamoja na jina lako.", "Je, intaneti nzima inaweza kuandika kitu pamoja? Neno lako la kwanza ni bure; maneno makubwa na ya dhahabu ni $5 na $10. Hakuna zawadi wala hila — ni sentensi ndefu zaidi kuwahi kuandikwa na binadamu, neno moja kutoka kwa kila mmoja wetu.", "Bure", "Neno moja la bure kwa kila kifaa. Linaingia kwenye sentensi milele, pamoja na jina lako.", "Ongeza neno langu — bure", "Neno lako la bure limeongezwa. Fanya linalofuata KUBWA au la DHAHABU.", "Kifaa hiki tayari kimeongeza neno lake la bure. Maneno makubwa na ya dhahabu yako wazi kwa kila mtu.", "Maneno mengi mno ya bure kutoka mtandao huu leo. Jaribu kesho, au chagua kubwa au dhahabu.", "Kamilisha ukaguzi mfupi, kisha jaribu tena.", "Neno hilo haliruhusiwi. Jaribu jingine."],
 };
 
-// Theme toggle button label: [switch to light, switch to dark].
-export const THEME_LABEL = {
-  en: ["Light mode", "Dark mode"], ar: ["الوضع الفاتح", "الوضع الداكن"], es: ["Modo claro", "Modo oscuro"], fr: ["Mode clair", "Mode sombre"],
-  pt: ["Modo claro", "Modo escuro"], de: ["Heller Modus", "Dunkler Modus"], it: ["Modalità chiara", "Modalità scura"], ru: ["Светлая тема", "Тёмная тема"],
-  uk: ["Світла тема", "Темна тема"], pl: ["Tryb jasny", "Tryb ciemny"], nl: ["Lichte modus", "Donkere modus"], tr: ["Açık mod", "Koyu mod"],
-  fa: ["حالت روشن", "حالت تیره"], ur: ["روشن موڈ", "تاریک موڈ"], hi: ["लाइट मोड", "डार्क मोड"], bn: ["লাইট মোড", "ডার্ক মোড"],
-  id: ["Mode terang", "Mode gelap"], ms: ["Mod cerah", "Mod gelap"], fil: ["Light mode", "Dark mode"], vi: ["Chế độ sáng", "Chế độ tối"],
-  th: ["โหมดสว่าง", "โหมดมืด"], zh: ["浅色模式", "深色模式"], ja: ["ライトモード", "ダークモード"], ko: ["라이트 모드", "다크 모드"], sw: ["Hali ya mwanga", "Hali ya giza"],
+// Theme picker: [button label, night, paper, ocean, desert, rose, forest].
+export const THEME_NAMES = {
+  en: ["Theme", "Night", "Paper", "Ocean", "Desert", "Rose", "Forest"], ar: ["الثيم", "ليل", "ورق", "محيط", "صحراء", "ورد", "غابة"],
+  es: ["Tema", "Noche", "Papel", "Océano", "Desierto", "Rosa", "Bosque"], fr: ["Thème", "Nuit", "Papier", "Océan", "Désert", "Rose", "Forêt"],
+  pt: ["Tema", "Noite", "Papel", "Oceano", "Deserto", "Rosa", "Floresta"], de: ["Design", "Nacht", "Papier", "Ozean", "Wüste", "Rose", "Wald"],
+  it: ["Tema", "Notte", "Carta", "Oceano", "Deserto", "Rosa", "Foresta"], ru: ["Тема", "Ночь", "Бумага", "Океан", "Пустыня", "Роза", "Лес"],
+  uk: ["Тема", "Ніч", "Папір", "Океан", "Пустеля", "Троянда", "Ліс"], pl: ["Motyw", "Noc", "Papier", "Ocean", "Pustynia", "Róża", "Las"],
+  nl: ["Thema", "Nacht", "Papier", "Oceaan", "Woestijn", "Roos", "Bos"], tr: ["Tema", "Gece", "Kâğıt", "Okyanus", "Çöl", "Gül", "Orman"],
+  fa: ["پوسته", "شب", "کاغذ", "اقیانوس", "صحرا", "گل سرخ", "جنگل"], ur: ["تھیم", "رات", "کاغذ", "سمندر", "صحرا", "گلاب", "جنگل"],
+  hi: ["थीम", "रात", "काग़ज़", "सागर", "रेगिस्तान", "गुलाब", "जंगल"], bn: ["থিম", "রাত", "কাগজ", "সমুদ্র", "মরুভূমি", "গোলাপ", "বন"],
+  id: ["Tema", "Malam", "Kertas", "Samudra", "Gurun", "Mawar", "Hutan"], ms: ["Tema", "Malam", "Kertas", "Lautan", "Gurun", "Mawar", "Hutan"],
+  fil: ["Tema", "Gabi", "Papel", "Karagatan", "Disyerto", "Rosas", "Gubat"], vi: ["Giao diện", "Đêm", "Giấy", "Đại dương", "Sa mạc", "Hoa hồng", "Rừng"],
+  th: ["ธีม", "กลางคืน", "กระดาษ", "มหาสมุทร", "ทะเลทราย", "กุหลาบ", "ป่า"], zh: ["主题", "夜晚", "纸张", "海洋", "沙漠", "玫瑰", "森林"],
+  ja: ["テーマ", "夜", "紙", "海", "砂漠", "ローズ", "森"], ko: ["테마", "밤", "종이", "바다", "사막", "장미", "숲"],
+  sw: ["Mandhari", "Usiku", "Karatasi", "Bahari", "Jangwa", "Waridi", "Msitu"],
 };
 
 // Live counter at the top of the page: "<n> online now".
