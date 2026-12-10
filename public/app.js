@@ -239,10 +239,27 @@ async function loadSentence() {
   S.total = r.total || S.words.length;
   renderWords();
 }
+// Live updates. Polling is the only steady load on the server, so it backs off when the
+// sentence is quiet and stops entirely while the tab is hidden.
+const POLL_FAST = 4000, POLL_SLOW = 15000;
+let pollDelay = POLL_FAST, pollTimer = 0;
+function schedulePoll(ms = pollDelay) {
+  clearTimeout(pollTimer);
+  if (document.hidden) return; // resumes on visibilitychange
+  pollTimer = setTimeout(async () => { await poll(); schedulePoll(); }, ms + Math.random() * 600);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return clearTimeout(pollTimer);
+  pollDelay = POLL_FAST;
+  schedulePoll(0);
+  loadStats();
+});
 async function poll() {
   const last = S.words.at(-1)?.number || 0;
   try {
     const r = await fetch(`/api/sentence?after=${last}&limit=20`).then((x) => x.json());
+    // Quiet sentence → wait a little longer each time (4 s up to 15 s); new words → back to 4 s.
+    pollDelay = r.words?.length ? POLL_FAST : Math.min(pollDelay + 1500, POLL_SLOW);
     if (r.words?.length) {
       S.words = S.words.concat(r.words).slice(-40);
       S.total += r.words.length;
@@ -357,7 +374,7 @@ function decorate() {
   } catch {}
   await Promise.all([loadSentence(), loadStats()]);
   renderShare();
-  setInterval(poll, 4000);
-  setInterval(loadStats, 30000);
+  schedulePoll();
+  setInterval(() => { if (!document.hidden) loadStats(); }, 30000);
   window.addEventListener('load', initPaddle);
 })();

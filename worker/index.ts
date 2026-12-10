@@ -108,18 +108,43 @@ async function finalizeOrder(env: Env, orderId: string, txnId: string) {
        SELECT id, word, tier, handle, country, lang, ?2 FROM orders WHERE id = ?1`
     ).bind(orderId, t),
   ]);
+  forgetNewestWords();
   await Promise.all([env.CACHE.delete('stats'), env.CACHE.delete('recent')]);
   return env.DB.prepare(`SELECT number FROM words WHERE order_id = ?1`).bind(orderId).first<{ number: number }>();
 }
+
+// ───────────── Hot path: the newest words ─────────────
+// Every open page asks "anything after word N?" every few seconds. Answering each of those
+// from D1 would melt under a viral spike, so each Worker instance keeps the newest words in
+// memory and refreshes them from D1 at most once every TAIL_TTL_MS. New words show up for
+// everyone within ~2 s; the instance that finalized a word sees it at once.
+const TAIL_SIZE = 200;
+const TAIL_TTL_MS = 2_000;
+type WordRow = { number: number } & Record<string, unknown>;
+let tail: { at: number; words: WordRow[] } | null = null; // oldest → newest
+let tailLoading: Promise<WordRow[]> | null = null;
+
+async function newestWords(env: Env): Promise<WordRow[]> {
+  if (tail && Date.now() - tail.at < TAIL_TTL_MS) return tail.words;
+  // Many requests can arrive while D1 is answering; let them share one query.
+  tailLoading ??= env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 ORDER BY number DESC LIMIT ?1`)
+    .bind(TAIL_SIZE).all<WordRow>()
+    .then((r) => { const words = r.results.reverse(); tail = { at: Date.now(), words }; return words; })
+    .finally(() => { tailLoading = null; });
+  return tailLoading;
+}
+function forgetNewestWords() { tail = null; statsMemo = null; }
 
 async function totalWords(env: Env) {
   const r = await env.DB.prepare(`SELECT COUNT(*) AS n FROM words WHERE hidden = 0`).first<{ n: number }>();
   return r?.n ?? 0;
 }
 
+let statsMemo: { at: number; value: unknown } | null = null;
 async function stats(env: Env) {
+  if (statsMemo && Date.now() - statsMemo.at < 10_000) return statsMemo.value;
   const cached = await env.CACHE.get('stats', 'json');
-  if (cached) return cached;
+  if (cached) { statsMemo = { at: Date.now(), value: cached }; return cached; }
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
   const [totals, top, gold] = await env.DB.batch([
@@ -130,6 +155,7 @@ async function stats(env: Env) {
   ]);
   const out = { ...(totals.results[0] as object), topCountries: top.results, goldToday: gold.results };
   await env.CACHE.put('stats', JSON.stringify(out), { expirationTtl: 300 });
+  statsMemo = { at: Date.now(), value: out };
   return out;
 }
 
@@ -184,12 +210,19 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (method === 'GET' && path === '/sentence') {
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 40, 1), 200);
     const after = Number(url.searchParams.get('after')) || 0;
+    const recent = await newestWords(env);
     if (after) {
+      const newestNo = recent.at(-1)?.number ?? 0;
+      if (after >= newestNo) return json({ words: [] }); // the common case: nothing new
+      // The snapshot covers this reader unless they fell more than TAIL_SIZE words behind.
+      if (recent.length < TAIL_SIZE || after >= recent[0].number - 1) {
+        return json({ words: recent.filter((w) => w.number > after).slice(0, limit) });
+      }
       const r = await env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND number > ?1 ORDER BY number ASC LIMIT ?2`).bind(after, limit).all();
       return json({ words: r.results });
     }
-    const r = await env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 ORDER BY number DESC LIMIT ?1`).bind(limit).all();
-    return json({ words: r.results.reverse(), total: await totalWords(env) });
+    const s = (await stats(env)) as { total_words?: number };
+    return json({ words: recent.slice(-limit), total: s.total_words ?? (await totalWords(env)) });
   }
 
   if (method === 'GET' && path === '/stats') return json(await stats(env));
@@ -236,7 +269,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const adj = event.data as PaddleAdjustment;
       if ((adj.action === 'refund' || adj.action === 'chargeback') && adj.status === 'approved' && adj.transaction_id) {
         await env.DB.prepare(`UPDATE words SET hidden = 1 WHERE order_id = (SELECT id FROM orders WHERE paddle_txn_id = ?1)`).bind(adj.transaction_id).run();
-        await Promise.all([env.CACHE.delete('stats'), env.CACHE.delete('recent')]);
+        forgetNewestWords();
+  await Promise.all([env.CACHE.delete('stats'), env.CACHE.delete('recent')]);
         return json({ ok: true, removed: adj.transaction_id });
       }
       return json({ ignored: 'adjustment' });
@@ -264,7 +298,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const body = (await req.json().catch(() => ({}))) as { number?: number; hidden?: boolean };
     if (!Number.isInteger(body.number)) throw new HttpError(400, 'bad_request');
     await env.DB.prepare(`UPDATE words SET hidden = ?2 WHERE number = ?1`).bind(body.number, body.hidden === false ? 0 : 1).run();
-    await Promise.all([env.CACHE.delete('stats'), env.CACHE.delete('recent')]);
+    forgetNewestWords();
+  await Promise.all([env.CACHE.delete('stats'), env.CACHE.delete('recent')]);
     return json({ ok: true });
   }
 
