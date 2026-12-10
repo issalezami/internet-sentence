@@ -1,5 +1,5 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -44,6 +44,10 @@ function setLang(lang) {
   t.themeNames = THEME_NAMES[S.lang] || THEME_NAMES.en;
   t.badHandle = BAD_HANDLE[S.lang] || BAD_HANDLE.en;
   t.hover = HOVER_GOLD[S.lang] || HOVER_GOLD.en;
+  const more = MORE_T[S.lang] || MORE_T.en;
+  MORE_KEYS.forEach((k, i) => (t[k] = more[i] ?? MORE_T.en[i]));
+  // Keep "#1,003" in one piece inside right-to-left sentences (otherwise it shows as "1,003#").
+  for (const k of ['goalNext', 'msYou', 'imgLine']) t[k] = t[k].replace(/#\{([nm])\}/g, '\u2066#{$1}\u2069');
   $('handleLabel').textContent = t.nameLabel;
   t.tiers = [t.tier1, t.tier2, t.tier3];
   t.notes = [t.note1, t.note2, t.note3];
@@ -67,6 +71,18 @@ function setLang(lang) {
   renderShare();
   renderEarlier();
   renderLegalLinks();
+  $('goalTitle').textContent = t.goalTitle;
+  $('gPctL').textContent = t.goalPct.replace('{p}', '').trim();
+  $('gCountriesL').textContent = t.goalCountries;
+  $('searchTitle').textContent = t.searchTitle;
+  $('q').placeholder = t.searchPh;
+  $('hallTitle').textContent = t.msWord;
+  $('simgShare').textContent = t.shareImg;
+  $('simgSave').textContent = t.saveImg;
+  countryIdx = null;
+  renderGoal();
+  renderHalls();
+  if ($('q').value) runSearch();
 }
 function renderLegalLinks() {
   const labels = LEGAL_NAV[S.lang] || LEGAL_NAV.en;
@@ -99,26 +115,229 @@ function renderCountries() {
 
 // ───────── sentence ─────────
 function wordHtml(w, isNew) {
-  const cls = ['w', w.tier === 10 ? 't10' : w.tier === 5 ? 't5' : '', isNew ? 'new' : '', S.mine && S.mine.number === w.number ? 'mine' : ''].join(' ');
+  const cls = ['w', w.tier === 10 ? 't10' : w.tier === 5 ? 't5' : '', MS.has(w.number) ? 'ms' : '', isNew ? 'new' : '', S.mine && S.mine.number === w.number ? 'mine' : ''].join(' ');
   // Gold words can be reached with the keyboard too; the card shows on focus as well as on hover.
-  const focus = w.tier === 10 ? ' tabindex="0"' : '';
+  const focus = w.tier === 10 || MS.has(w.number) ? ' tabindex="0"' : '';
   return `<span class="${cls}" data-n="${w.number}"${focus}><span class="fl" aria-hidden="true">${flag(w.country)}</span>${esc(w.word)}</span> `;
 }
 function renderWords(newFrom = Infinity) {
   $('words').innerHTML = S.words.map((w) => wordHtml(w, w.number >= newFrom)).join('');
   tip.refresh();
+  renderGoal();
   $('nextNo').textContent = '#' + fmt(S.total + 1);
   $('pTotal').textContent = fmt(S.total);
   renderEarlier();
   renderShare();
 }
+// ───────── the goal: one million words ─────────
+const GOAL = 1_000_000;
+const MILESTONES = [1, 1000, 10000, 100000, 1000000];
+const MS = new Set(MILESTONES);
+const MS_LABEL = ['#1', '1K', '10K', '100K', '1M'];
+// The bar is logarithmic so every milestone is visible from day one; the percentage beside it is the real one.
+const logPos = (n) => Math.min(100, (Math.log10(Math.max(0, n) + 1) / 6) * 100);
+const latestNo = () => S.words.at(-1)?.number ?? S.total;
+function pctText(total) {
+  const p = (total / GOAL) * 100;
+  if (p >= 1) return p.toFixed(p >= 10 ? 0 : 1) + '%';
+  return new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 }).format(p) + '%';
+}
+function renderGoal() {
+  if (!S.t.goalTitle || !$('gCount')) return;
+  const total = S.total || 0, last = latestNo();
+  $('gCount').textContent = fmt(total);
+  $('gPct').textContent = pctText(total);
+  $('gCountries').textContent = S.stats ? fmt(S.stats.countries) : '–';
+  $('gFill').style.width = Math.max(1.5, logPos(total)) + '%';
+  $('gBar').setAttribute('aria-label', `${fmt(total)} / ${fmt(GOAL)}`);
+  $('gMarks').innerHTML = MILESTONES.map((m, i) => `<div class="gmark${last >= m ? ' done' : ''}" style="left:${logPos(m)}%"><span>${MS_LABEL[i]}</span></div>`).join('');
+  const next = MILESTONES.find((m) => m > last);
+  $('gNext').textContent = next ? S.t.goalNext.replace('{n}', fmt(next - last)).replace('{m}', fmt(next)) : '';
+}
+function renderHalls() {
+  if (!S.t.msWord) return;
+  const got = new Map((S.stats?.milestones || []).map((w) => [w.number, w]));
+  const next = MILESTONES.find((m) => m > latestNo());
+  const dn = names();
+  $('halls').innerHTML = MILESTONES.map((m) => {
+    const w = got.get(m);
+    const label = `#${fmt(m)}${m === 1 ? ' · ' + esc(S.t.msFirst) : ''}`;
+    if (w) return `<div class="hall got"><span class="no">${label}</span><span class="wd">${esc(w.word)}</span><span class="by">${flag(w.country)} ${w.handle ? '<bdi>@' + esc(w.handle) + '</bdi> · ' : ''}${esc(cname(w.country, dn))}</span></div>`;
+    if (m === next) return `<div class="hall next"><span class="no">${label}</span><span class="wd">${esc(S.t.msOpen)}</span></div>`;
+    return `<div class="hall later"><span class="no">${label}</span><span class="wd">…</span></div>`;
+  }).join('');
+}
+
+// ───────── search inside the sentence ─────────
+// Words and names by prefix, one word by #number, or every word from a country typed by name
+// (in the page's language or in English).
+let countryIdx = null, sTimer = 0, sSeq = 0;
+const fold = (x) => x.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
+function matchCountry(q) {
+  const n = fold(q);
+  if (n.length < 3) return null;
+  if (!countryIdx) {
+    const local = names(), en = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; } })();
+    countryIdx = REGIONS.map((c) => [c, [cname(c, local), cname(c, en)].filter(Boolean).map(fold)]);
+  }
+  const exact = countryIdx.find(([, ns]) => ns.includes(n));
+  if (exact) return exact[0];
+  const starts = countryIdx.filter(([, ns]) => ns.some((x) => x.startsWith(n)));
+  return starts.length === 1 ? starts[0][0] : null;
+}
+function ctxWord(w, cls = 'dim') { return `<span class="${cls}">${esc(w.word)}<span class="fl">${flag(w.country)}</span></span>`; }
+async function runSearch() {
+  const q = $('q').value.trim(), box = $('sres');
+  if (!q) { box.innerHTML = ''; return; }
+  const isNum = /^#?[\d٠-٩۰-۹,\s]+$/.test(q);
+  const cc = isNum || q.startsWith('@') ? null : matchCountry(q);
+  if (!cc && !isNum && q.replace(/^@/, '').length < 2) return;
+  const seq = ++sSeq;
+  const r = await fetch(`/api/search?q=${encodeURIComponent(q)}${cc ? '&cc=' + cc : ''}`).then((x) => x.json()).catch(() => null);
+  if (seq !== sSeq) return;                       // a newer search has started
+  const list = r?.results || [];
+  if (!list.length) { box.innerHTML = `<p class="snone">${esc(S.t.searchNone)}</p>`; return; }
+  const dn = names();
+  box.innerHTML = (cc ? `<p class="snone">${flag(cc)} ${esc(cname(cc, dn))}</p>` : '') + list.map((w) => {
+    const cls = w.tier === 10 ? 't10' : w.tier === 5 ? 't5' : '';
+    const before = w.before.map((x) => ctxWord(x)).join(' '), after = w.after.map((x) => ctxWord(x)).join(' ');
+    return `<div class="r" dir="ltr"><div class="ctx">${w.before.length ? '<span class="dim">…</span> ' : ''}${before} <b class="${cls}">${esc(w.word)}</b><span class="fl">${flag(w.country)}</span> ${after}${w.after.length ? ' <span class="dim">…</span>' : ''}</div>`
+      + `<div class="meta">#${fmt(w.number)} · ${flag(w.country)} ${w.handle ? '<bdi>@' + esc(w.handle) + '</bdi> · ' : ''}${esc(cname(w.country, dn))}${MS.has(w.number) ? ' · ' + esc(w.number === 1 ? S.t.msFirst : S.t.msWord) : ''}</div></div>`;
+  }).join('');
+}
+$('q').addEventListener('input', () => { clearTimeout(sTimer); sTimer = setTimeout(runSearch, 280); });
+
+// ───────── share as image ─────────
+// Drawn on a canvas in the site's night colours: the words before, your word large, the words after,
+// your flag, name and number, and an invitation. Shared as a file where the phone supports it.
+const simg = { key: '', blob: null, url: '', busy: null };
+const canShareFiles = (() => { try { return !!navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] }); } catch { return false; } })();
+const IMG_FONT = "'Twemoji Country Flags','Space Grotesk','IBM Plex Sans Arabic','Noto Sans','Noto Sans SC','Noto Sans JP','Noto Sans KR','Noto Sans Devanagari','Noto Sans Bengali','Noto Sans Thai',system-ui,sans-serif";
+const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+function wrapLines(x, text, maxW) {
+  const parts = /\s/.test(text) ? text.split(/(\s+)/) : [...text];
+  const lines = []; let cur = '';
+  for (const p of parts) { const t = cur + p; if (x.measureText(t.trim()).width > maxW && cur.trim()) { lines.push(cur.trim()); cur = p.trimStart(); } else cur = t; }
+  if (cur.trim()) lines.push(cur.trim());
+  return lines;
+}
+async function contextFor(m) {
+  const i = S.words.findIndex((w) => w.number === m.number);
+  if (i >= 0) return { before: S.words.slice(Math.max(0, i - 2), i), after: S.words.slice(i + 1, i + 3) };
+  const r = await fetch(`/api/search?q=${encodeURIComponent('#' + m.number)}`).then((x) => x.json()).catch(() => null);
+  const w = r?.results?.[0];
+  return { before: w?.before || [], after: w?.after || [] };
+}
+async function drawShareImage(m, ctx) {
+  const W = 1080, H = 1350, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  try { await Promise.all(["700 80px 'Space Grotesk'", "500 40px 'Space Grotesk'", "700 30px 'Space Mono'", "700 40px 'IBM Plex Sans Arabic'"].map((f) => document.fonts.load(f))); } catch {}
+  const rtl = RTL.includes(S.lang) ? 'rtl' : 'ltr';
+  const ms = MS.has(m.number);
+  const [trophy, crown] = await Promise.all([loadImg('/icons/trophy.webp'), loadImg('/icons/crown.webp')]);
+  x.fillStyle = '#16140F'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#211E19'; x.font = `700 150px ${IMG_FONT}`; x.textAlign = 'left';
+  [['hello', -30, 210], ['سلام', 700, 1320], ['hola', 760, 190], ['peace', -20, 1330]].forEach(([t, a, b]) => x.fillText(t, a, b));
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr';
+  try { x.letterSpacing = '8px'; } catch {}
+  x.font = "700 28px 'Space Mono',monospace"; x.fillStyle = '#B9B1A3'; x.fillText('THE INTERNET SENTENCE', W / 2 + 18, 104);
+  x.fillStyle = '#E0533D'; x.beginPath(); x.arc(W / 2 - 290, 104, 10, 0, 7); x.fill();
+  try { x.letterSpacing = '0px'; } catch {}
+  x.direction = rtl; x.fillStyle = '#D9D1C2'; x.font = `500 40px ${IMG_FONT}`;
+  wrapLines(x, S.t.imgLine.replace('{n}', fmt(m.number)), 900).slice(0, 2).forEach((l, i) => x.fillText(l, W / 2, 190 + i * 54));
+  // the card: words before, your word, words after
+  const cx = 90, cy = 300, cw = 900, ch = 600;
+  if (ms) { const g = x.createLinearGradient(cx, 0, cx + cw, 0); ['#F2C14E', '#F4A7A0', '#8FB8F2', '#9ED9B8'].forEach((col, i) => g.addColorStop(i / 3, col)); x.fillStyle = g; }
+  else x.fillStyle = '#F2C14E';
+  x.fillRect(cx + 18, cy + 18, cw, ch);
+  x.fillStyle = '#F1EADB'; x.fillRect(cx, cy, cw, ch);
+  x.direction = 'ltr'; x.fillStyle = '#16140F';
+  x.font = "700 30px 'Space Mono',monospace"; x.textAlign = 'left'; x.fillText('#' + fmt(m.number), cx + 40, cy + 52); x.textAlign = 'center';
+  const side = (ws, lead) => ws.length ? (lead ? '… ' : '') + ws.map((w) => `${w.word} ${flag(w.country)}`).join('  ') + (lead ? '' : ' …') : '';
+  x.globalAlpha = 0.5; x.font = `500 50px ${IMG_FONT}`;
+  x.fillText(side(ctx.before, true), W / 2, cy + 130, cw - 80);
+  const after = side(ctx.after, false);
+  if (after) x.fillText(after, W / 2, cy + ch - 110, cw - 80);
+  x.globalAlpha = 1;
+  if (!after) { x.fillStyle = '#F2C14E'; x.fillRect(W / 2 - 6, cy + ch - 145, 12, 70); x.fillStyle = '#16140F'; }
+  let size = 150; x.font = `700 ${size}px ${IMG_FONT}`;
+  while (x.measureText(m.word).width > 700 && size > 60) { size -= 6; x.font = `700 ${size}px ${IMG_FONT}`; }
+  const ww = x.measureText(m.word).width, my = cy + ch / 2 + 10;
+  if (m.tier === 10 || ms) {
+    x.save(); x.translate(W / 2, my); x.rotate(-0.03);
+    x.fillStyle = '#F2C14E'; x.fillRect(-ww / 2 - 30, -size * 0.62, ww + 60, size * 1.24);
+    x.fillStyle = '#16140F'; x.fillText(m.word, 0, 4); x.restore();
+    const ico = ms ? trophy : crown;
+    if (ico) { x.save(); x.translate(W / 2 + ww / 2 + 8, my - size * 0.62); x.rotate(0.25); x.drawImage(ico, -55, -70, 110, 110); x.restore(); }
+  } else {
+    x.fillText(m.word, W / 2, my);
+    x.fillStyle = '#F2C14E'; x.fillRect(W / 2 - ww / 2, my + size * 0.5, ww, 12);
+  }
+  if (ms) {
+    const label = m.number === 1 ? S.t.msFirst : `${S.t.msWord} #${fmt(m.number)}`;
+    x.font = `700 34px ${IMG_FONT}`; x.direction = rtl;
+    const lw = x.measureText(label).width + 60;
+    x.fillStyle = '#16140F'; x.fillRect(W / 2 - lw / 2, cy - 30, lw, 60);
+    x.fillStyle = '#F2C14E'; x.fillText(label, W / 2, cy + 2);
+  }
+  // who and where
+  x.direction = 'ltr'; x.fillStyle = '#F1EADB'; x.font = `700 56px ${IMG_FONT}`;
+  const who = `${flag(m.country)}  ${m.handle ? '@' + m.handle : ''}`.trim();
+  x.fillText(who, W / 2, 1000, 960);
+  x.fillStyle = '#B9B1A3'; x.font = `500 36px ${IMG_FONT}`; x.direction = rtl;
+  x.fillText(cname(m.country), W / 2, 1062);
+  // invitation
+  x.font = `700 46px ${IMG_FONT}`;
+  const cta = S.t.imgCta, tw = Math.min(900, x.measureText(cta).width + 90);
+  x.fillStyle = '#E0533D'; x.fillRect(W / 2 - tw / 2 + 10, 1130 + 10, tw, 100);
+  x.fillStyle = '#F2C14E'; x.fillRect(W / 2 - tw / 2, 1130, tw, 100);
+  x.fillStyle = '#16140F'; x.fillText(cta, W / 2, 1182, 860);
+  x.direction = 'ltr'; x.font = "700 32px 'Space Mono',monospace"; x.fillStyle = '#F1EADB';
+  x.fillText(siteUrl().replace(/^https?:\/\//, ''), W / 2, 1290);
+  return new Promise((ok) => c.toBlob(ok, 'image/png'));
+}
+async function prepareShareImage() {
+  const m = S.mine;
+  if (!m || !S.t.imgCta) { $('simg').hidden = true; return; }
+  const ctx = await contextFor(m);
+  const key = `${m.number}|${S.lang}|${ctx.before.length}|${ctx.after.length}`;
+  if (key === simg.key) return;
+  if (simg.busy) return simg.busy;
+  simg.busy = (async () => {
+    const blob = await drawShareImage(m, ctx);
+    if (!blob) return;
+    if (simg.url) URL.revokeObjectURL(simg.url);
+    Object.assign(simg, { key, blob, url: URL.createObjectURL(blob) });
+    $('simgPrev').src = simg.url;
+    $('simgPrev').alt = S.t.imgLine.replace('{n}', fmt(m.number));
+    $('simgShare').hidden = !canShareFiles;
+    $('simg').hidden = false;
+  })().finally(() => (simg.busy = null));
+  return simg.busy;
+}
+function saveShareImage() {
+  if (!simg.url) return;
+  const a = document.createElement('a');
+  a.href = simg.url; a.download = `the-internet-sentence-${S.mine.number}.png`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+$('simgSave').addEventListener('click', () => { sparkle(); saveShareImage(); });
+$('simgShare').addEventListener('click', async () => {
+  sparkle();
+  if (!simg.blob) return;
+  const file = new File([simg.blob], `the-internet-sentence-${S.mine.number}.png`, { type: 'image/png' });
+  const link = `${siteUrl()}/w/${S.mine.number}`;
+  try { await navigator.share({ files: [file], text: `${S.t.imgCta} ${link}` }); } catch {}
+});
+
 // ───────── word card: who wrote this word, and from where ─────────
 // One floating card for the whole sentence, for gold words only. Mouse/pen: shows on hover. Touch: shows on tap.
 // Keyboard: shows when a gold word is focused. Handles are user text, so they only ever go in via textContent.
 const tip = (() => {
   const el = document.createElement('div');
   el.id = 'wtip'; el.setAttribute('role', 'tooltip'); el.hidden = true;
-  el.innerHTML = '<img class="tcr" src="/icons/crown.webp" width="40" height="40" alt=""><span class="tfl"></span><div><bdi class="th"></bdi><div class="tc"></div><div class="tn mono" dir="ltr"></div></div>';
+  el.innerHTML = '<img class="tcr" src="/icons/crown.webp" width="40" height="40" alt=""><span class="tfl"></span><div><div class="tms"></div><bdi class="th"></bdi><div class="tc"></div><div class="tn mono" dir="ltr"></div></div>';
   document.body.appendChild(el);
   let cur = 0, timer = 0, lastPointer = 'mouse', openAtDown = 0;
   const word = (n) => S.words.find((w) => w.number === n);
@@ -135,7 +354,11 @@ const tip = (() => {
     const w = word(+target.dataset.n);
     if (!w) return hide();
     cur = w.number; clearTimeout(timer);
-    el.classList.toggle('gold', w.tier === 10);
+    const ms = MS.has(w.number);
+    el.classList.toggle('gold', w.tier === 10 || ms);
+    el.classList.toggle('ms', ms);
+    el.querySelector('.tms').textContent = ms ? (w.number === 1 ? S.t.msFirst : `${S.t.msWord} #${fmt(w.number)}`) : '';
+    el.querySelector('.tcr').src = ms ? '/icons/trophy.webp' : '/icons/crown.webp';
     el.dir = RTL.includes(S.lang) ? 'rtl' : 'ltr';
     el.querySelector('.tfl').textContent = flag(w.country);
     const h = el.querySelector('.th');
@@ -151,20 +374,20 @@ const tip = (() => {
   words.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; openAtDown = cur; });
   words.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
-    const t = e.target.closest('.w.t10'); if (t) show(t);
+    const t = e.target.closest('.w.t10, .w.ms'); if (t) show(t);
   });
   words.addEventListener('pointerout', (e) => {
     if (e.pointerType === 'touch') return;
-    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.w.t10');
+    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.w.t10, .w.ms');
     if (!to) hide();
   });
   words.addEventListener('click', (e) => {              // phones have no hover: tap a word to see it
     if (lastPointer !== 'touch') return;
-    const t = e.target.closest('.w.t10'); if (!t) return hide();
+    const t = e.target.closest('.w.t10, .w.ms'); if (!t) return hide();
     if (openAtDown === +t.dataset.n) return hide();   // second tap on the same word closes it
     show(t); clearTimeout(timer); timer = setTimeout(hide, 4000);
   });
-  words.addEventListener('focusin', (e) => { const t = e.target.closest('.w.t10'); if (t) show(t); });
+  words.addEventListener('focusin', (e) => { const t = e.target.closest('.w.t10, .w.ms'); if (t) show(t); });
   words.addEventListener('focusout', hide);
   document.addEventListener('pointerdown', (e) => { if (!words.contains(e.target)) hide(); });
   addEventListener('scroll', hide, { passive: true });
@@ -232,6 +455,8 @@ function countTo(el, to, prefix = '') {
 function renderStats() {
   const s = S.stats;
   if (!s) return;
+  renderGoal();
+  renderHalls();
   countTo($('sWords'), s.total_words);
   countTo($('sCountries'), s.countries);
   countTo($('sRaised'), s.raised_usd, '$');
@@ -263,6 +488,7 @@ function renderShare() {
   }
   $('msg').textContent = msg;
   $('msgUrl').textContent = link;
+  prepareShareImage();
   const e = encodeURIComponent;
   const list = [
     ['X', `https://twitter.com/intent/tweet?text=${e(msg)}&url=${e(link)}`, '#F1EADB'],
@@ -504,7 +730,8 @@ $('addBtn').onclick = () => { unlockAudio(); addWord(); };
 /** After payment, Paddle tells our server by webhook. We wait for the word to exist (usually 1–5 s). */
 /** Your word is in the sentence (free or paid): show it, celebrate, invite sharing. */
 async function wordLanded(d) {
-  S.mine = { number: d.number, word: d.word };
+  S.mine = { number: d.number, word: d.word, tier: d.tier ?? S.tier, country: S.country, handle: store.get('handle') || null };
+  store.set('mine', JSON.stringify(S.mine));
   S.total = Math.max(S.total, d.total || 0);
   S.draft = ''; $('word').value = '';
   S.waiting = false; setBusy(false); showError(null);
@@ -512,6 +739,12 @@ async function wordLanded(d) {
   renderWords(d.number);
   renderShare();
   celebrate();
+  if (MS.has(d.number)) {                     // a milestone word: a second wave and its own message
+    setTimeout(celebrate, 900);
+    const el = $('toast'); el.hidden = false;
+    el.textContent = S.t.msYou.replace('{n}', fmt(d.number));
+    el.classList.remove('toast'); void el.offsetWidth; el.classList.add('toast');
+  }
   loadStats();
   $('share').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -711,6 +944,7 @@ function setupMotion() {
   setupMotion();
   S.country = store.get('country') || 'OM';
   $('handle').value = store.get('handle') ? '@' + store.get('handle') : '';
+  try { const m = JSON.parse(store.get('mine') || 'null'); if (m?.number && m.word) S.mine = m; } catch {}   // your word, kept for the share image
   decorate();
   renderLangSelect();
   setLang(pickLang());

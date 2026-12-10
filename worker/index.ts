@@ -1,6 +1,7 @@
 // The Internet Sentence — one Cloudflare Worker serves the site (./public) and the API (/api/*).
 // Database: D1 (sentence-db). Cache: KV (sentence-cache). Payments: Paddle Billing.
 
+import { isOffensive, isOffensiveName } from './wordfilter';
 import { DurableObject } from 'cloudflare:workers';
 
 export interface Env {
@@ -34,6 +35,8 @@ const REGIONS = new Set(
 );
 const LANGS = new Set('en ar es fr pt de it ru uk pl nl tr fa ur hi bn id ms fil vi th zh ja ko sw'.split(' '));
 const WORD_COLS = 'number, word, tier, handle, country';
+/** Word numbers that are celebrated: the first word, then every power of ten from a thousand to the goal. */
+const MILESTONES = [1, 1000, 10000, 100000, 1000000];
 
 // ───────────── helpers ─────────────
 class HttpError extends Error {
@@ -66,14 +69,14 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const visibleLength = (s: string) => [...segmenter.segment(s)].length;
 
 /**
- * Content policy for one word. Runs before any checkout opens.
- * TODO(Issa): your policy — blocked words in each language, emoji yes/no, digits yes/no.
- * The fallback blocks links and @mentions so nobody can advertise in the sentence.
+ * Content policy for one word. Runs before any checkout opens and before a free word is saved.
+ * Blocks links and @mentions (no advertising) and offensive words in every supported language
+ * (worker/wordfilter.ts; lists built by scripts/build_blocklist.py).
  */
 function isWordAllowed(word: string): boolean {
   const lower = word.toLocaleLowerCase();
   if (/https?:|www\.|\.(com|net|org|io|xyz|me|ly)\b|@/.test(lower)) return false;
-  return true;
+  return !isOffensive(word);
 }
 
 type WordInput = { word: string; tier: number; handle: string | null; country: string; lang: string };
@@ -97,6 +100,7 @@ function parseWordInput(raw: unknown, allowFree = false): WordInput {
     handle = r.handle.trim().replace(/^@+/, '');
     // Any script's letters, digits, _ and . (Instagram/TikTok style), up to 24; never a link.
     if (!/^[\p{L}\p{N}_](?:[\p{L}\p{N}_]|\.(?!\.)){0,22}[\p{L}\p{N}_]?$/u.test(handle) || handle.endsWith('.')) throw new HttpError(400, 'bad_handle');
+    if (isOffensiveName(handle)) throw new HttpError(400, 'bad_handle');
   }
   return { word, tier, handle, country, lang };
 }
@@ -161,16 +165,72 @@ async function stats(env: Env) {
   if (cached) { statsMemo = { at: Date.now(), value: cached }; return cached; }
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
-  const [totals, top, gold] = await env.DB.batch([
+  const [totals, top, gold, milestones] = await env.DB.batch([
     env.DB.prepare(`SELECT COUNT(*) AS total_words, COUNT(DISTINCT country) AS countries, COALESCE(SUM(CASE WHEN order_id <> 'founder' THEN tier ELSE 0 END), 0) AS raised_usd,
                     SUM(CASE WHEN tier = 10 THEN 1 ELSE 0 END) AS gold_words FROM words WHERE hidden = 0`),
     env.DB.prepare(`SELECT country, COUNT(*) AS words FROM words WHERE hidden = 0 GROUP BY country ORDER BY words DESC LIMIT 6`),
     env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND tier = 10 AND created_at >= ?1 ORDER BY number DESC LIMIT 4`).bind(startOfDay.toISOString()),
+    env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND number IN (${MILESTONES.join(',')}) ORDER BY number`),
   ]);
-  const out = { ...(totals.results[0] as object), topCountries: top.results, goldToday: gold.results };
+  const out = { ...(totals.results[0] as object), topCountries: top.results, goldToday: gold.results, milestones: milestones.results };
   try { await env.CACHE.put('stats', JSON.stringify(out), { expirationTtl: 300 }); } catch (e) { console.warn('stats cache not saved', e); }
   statsMemo = { at: Date.now(), value: out };
   return out;
+}
+
+
+// ───────────── search ─────────────
+// Prefix search on words and names (indexes in migration 0004), a country's newest words, or one word by
+// number. Each result comes with the two words before and after it. Results are memoised for 30 s per
+// Worker instance, so a popular query costs D1 one read every 30 s at most.
+type Row = { number: number; word: string; tier: number; handle: string | null; country: string };
+const searchMemo = new Map<string, { at: number; body: unknown }>();
+const toAsciiDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
+
+async function search(env: Env, rawQ: string, cc: string) {
+  const q = rawQ.normalize('NFC').trim().slice(0, 40);
+  const key = `${cc}|${q.toLowerCase()}`;
+  const hit = searchMemo.get(key);
+  if (hit && Date.now() - hit.at < 30_000) return hit.body;
+  const cols = `SELECT ${WORD_COLS} FROM words WHERE hidden = 0`;
+  const num = toAsciiDigits(q).replace(/[#,\s٬،.]/g, '');
+  let mode = 'word', rows: Row[] = [];
+  if (REGIONS.has(cc)) {
+    mode = 'country';
+    rows = (await env.DB.prepare(`${cols} AND country = ?1 ORDER BY number DESC LIMIT 20`).bind(cc).all<Row>()).results;
+  } else if (/^\d{1,9}$/.test(num)) {
+    mode = 'number';
+    rows = (await env.DB.prepare(`${cols} AND number = ?1`).bind(Number(num)).all<Row>()).results;
+  } else if (q.startsWith('@') && q.length > 1) {
+    mode = 'name';
+    const h = q.slice(1);
+    rows = (await env.DB.prepare(`${cols} AND handle >= ?1 COLLATE NOCASE AND handle < ?2 COLLATE NOCASE ORDER BY number DESC LIMIT 20`).bind(h, h + '\uffff').all<Row>()).results;
+  } else if (q) {
+    const [a, b] = await env.DB.batch([
+      env.DB.prepare(`${cols} AND word >= ?1 COLLATE NOCASE AND word < ?2 COLLATE NOCASE ORDER BY number DESC LIMIT 20`).bind(q, q + '\uffff'),
+      env.DB.prepare(`${cols} AND handle >= ?1 COLLATE NOCASE AND handle < ?2 COLLATE NOCASE ORDER BY number DESC LIMIT 20`).bind(q, q + '\uffff'),
+    ]);
+    const seen = new Map<number, Row>();
+    for (const r of [...(a.results as Row[]), ...(b.results as Row[])]) seen.set(r.number, r);
+    rows = [...seen.values()].sort((x, y) => y.number - x.number).slice(0, 20);
+  }
+  // Neighbours: at most 20 results × 4 = 80 numbers, under D1's 100 bound parameters.
+  const around = [...new Set(rows.flatMap((r) => [r.number - 2, r.number - 1, r.number + 1, r.number + 2]))].filter((n) => n > 0);
+  const near = new Map<number, Row>();
+  if (around.length) {
+    const r = await env.DB.prepare(`${cols} AND number IN (${around.map((_, i) => '?' + (i + 1)).join(',')})`).bind(...around).all<Row>();
+    for (const w of r.results) near.set(w.number, w);
+  }
+  const pick = (n: number) => near.get(n);
+  const results = rows.map((r) => ({
+    ...r,
+    before: [pick(r.number - 2), pick(r.number - 1)].filter(Boolean),
+    after: [pick(r.number + 1), pick(r.number + 2)].filter(Boolean),
+  }));
+  const body = { mode, results };
+  if (searchMemo.size > 500) searchMemo.clear();
+  searchMemo.set(key, { at: Date.now(), body });
+  return body;
 }
 
 // ───────────── Paddle ─────────────
@@ -279,7 +339,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     ).bind(`free_${randomId()}`, input.word, FREE_TIER, input.handle, input.country, input.lang, now()).first<{ number: number }>();
     await env.DB.prepare(`UPDATE free_claims SET word_number = ?1 WHERE device_hash = ?2`).bind(row!.number, devHash).run();
     await refreshCaches(env);
-    return json({ number: row!.number, word: input.word, total: await totalWords(env) });
+    return json({ number: row!.number, word: input.word, tier: FREE_TIER, total: await totalWords(env) });
   }
 
   if (method === 'GET' && path === '/sentence') {
@@ -301,6 +361,10 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
 
   if (method === 'GET' && path === '/stats') return json(await stats(env));
+
+  if (method === 'GET' && path === '/search') {
+    return json(await search(env, url.searchParams.get('q') ?? '', (url.searchParams.get('cc') ?? '').toUpperCase()));
+  }
 
   // Checkout step 1: save a pending order; the browser then opens Paddle with that order id.
   if (method === 'POST' && path === '/orders') {
@@ -326,11 +390,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   // Checkout step 2: the browser polls this until Paddle's webhook has turned the order into a word.
   const status = /^\/orders\/([0-9a-f]{32})$/.exec(path);
   if (method === 'GET' && status) {
-    const order = await env.DB.prepare(`SELECT id, word, status FROM orders WHERE id = ?1`).bind(status[1]).first<{ id: string; word: string; status: string }>();
+    const order = await env.DB.prepare(`SELECT id, word, tier, status FROM orders WHERE id = ?1`).bind(status[1]).first<{ id: string; word: string; tier: number; status: string }>();
     if (!order) throw new HttpError(404, 'order_not_found');
     if (order.status !== 'completed') return json({ status: order.status }, 202);
     const w = await env.DB.prepare(`SELECT number FROM words WHERE order_id = ?1`).bind(order.id).first<{ number: number }>();
-    return json({ status: 'completed', number: w?.number, total: await totalWords(env), word: order.word });
+    return json({ status: 'completed', number: w?.number, total: await totalWords(env), word: order.word, tier: order.tier });
   }
 
   // Paddle → us. Signed; the order is only completed if the price matches its tier.

@@ -46,6 +46,52 @@ h1 span{display:inline-block;margin-top:10px;background:var(--gold);color:var(--
 .sentence p{margin:0;font-size:30px;line-height:1.8;font-weight:500}
 .w{display:inline-block;transition:transform .15s}.w:hover{transform:translateY(-4px) rotate(-2deg)}
 .w .fl{font-size:.5em;vertical-align:super;margin-right:3px}
+/* ── goal: one million words ── */
+.goal{border:4px solid var(--ink);background:var(--panel);padding:22px 26px;display:flex;flex-direction:column;gap:14px}
+.goal .gtop{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 28px}
+.goal h2{margin:0;font-size:22px;display:flex;align-items:center;gap:10px}.goal h2 .ico{width:34px}
+.gnums{display:flex;flex-wrap:wrap;gap:10px 28px}
+.gnums div{display:flex;flex-direction:column}.gnums strong{font-size:30px;line-height:1.1}.gnums div>span{font-size:13px;color:var(--muted)}
+.gnums .of{font-size:15px;color:var(--dim);font-weight:500}
+.gbar{position:relative;height:26px;border:3px solid var(--ink);background:var(--bg);margin-bottom:22px}
+.gfill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#F2C14E,#FFDF8A);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.gmark{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink)}
+.gmark span{position:absolute;top:calc(100% + 4px);transform:translateX(-50%);font:700 12px 'Space Mono',monospace;color:var(--muted);white-space:nowrap}
+.gmark.done span{color:var(--gold-t)}
+.gmark:first-child span{transform:none}.gmark:last-child span{transform:translateX(-100%)}
+.gnext{margin:0;font-size:15px;color:var(--muted)}
+/* ── milestone words ── */
+.w.ms{background:linear-gradient(90deg,#FFC93C,#FF7A7A,#5AA9FF,#3FD49A,#FFC93C);box-shadow:0 0 0 3px var(--ink),0 0 18px rgba(255,201,60,.55);background-size:300% 100%;color:#16140F;padding:0 8px;font-weight:700;animation:msShine 5s linear infinite;cursor:help}
+.w.ms::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:4px;background:url(/icons/trophy.webp) center/contain no-repeat;vertical-align:-.05em}
+@keyframes msShine{to{background-position:300% 0}}
+.halls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+.hall{border:3px solid var(--ink);padding:14px;display:flex;flex-direction:column;gap:6px;min-height:120px}
+.hall .no{font:700 14px 'Space Mono',monospace;color:var(--muted)}
+.hall .wd{font-size:24px;font-weight:700;overflow-wrap:anywhere}
+.hall .by{font-size:14px;color:var(--muted)}
+.hall.got{border-color:var(--gold);box-shadow:6px 6px 0 var(--gold)}
+.hall.got .wd{background:linear-gradient(90deg,#F2C14E,#F4A7A0,#8FB8F2,#9ED9B8);color:#16140F;padding:0 6px;align-self:flex-start}
+.hall.next{border-style:dashed}.hall.next .wd{font-size:16px;color:var(--gold-t)}
+.hall.later{opacity:.5}
+/* ── search ── */
+.search{display:flex;flex-direction:column;gap:12px}
+.search label{font-weight:700}
+.search input{min-height:56px;padding:0 16px 0 48px;border:3px solid var(--ink);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='%23999' stroke-width='3'%3E%3Ccircle cx='9' cy='9' r='7'/%3E%3Cpath d='m14 14 6 6'/%3E%3C/svg%3E") 16px center no-repeat;color:var(--ink);font-size:18px;width:100%}
+[dir=rtl] .search input{padding:0 48px 0 16px;background-position:calc(100% - 16px) center}
+.sres{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
+.sres .r{border:2px solid var(--line);padding:10px 14px;display:flex;flex-direction:column;gap:4px;background:var(--panel)}
+.sres .ctx{font-size:19px;line-height:1.5;overflow-wrap:anywhere}.sres .ctx .dim{color:var(--dim);font-weight:500}
+.sres .ctx b{padding:0 4px;border-bottom:3px solid var(--gold)}.sres .ctx b.t10{background:var(--gold);color:var(--on);border:0}.sres .ctx b.t5{font-size:1.15em}
+.sres .meta{font-size:13px;color:var(--muted)}
+.snone{color:var(--muted);margin:0}
+/* ── share image ── */
+.simg{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.simg img{width:150px;height:auto;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--gold)}
+.simg .btns{display:flex;flex-wrap:wrap;gap:10px}
+.simg button{min-height:52px;padding:0 18px;border:3px solid var(--ink);font-weight:700;font-size:16px;cursor:pointer;background:var(--gold);color:var(--on)}
+.simg button.alt{background:transparent;color:var(--ink)}
+#wtip .tms{display:none;font:700 12px 'Space Mono',monospace;color:var(--gold-t);margin-bottom:2px}
+#wtip.ms .tms{display:block}#wtip.ms{border-color:var(--gold);box-shadow:6px 6px 0 var(--pink)}
 #wtip{position:fixed;z-index:70;pointer-events:none;display:flex;align-items:center;gap:12px;min-width:190px;max-width:min(300px,calc(100vw - 16px));padding:12px 16px;background:var(--panel);color:var(--ink);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--gold);opacity:0;transform:translateY(6px) scale(.96);transition:opacity .12s,transform .12s;font-size:15px;line-height:1.35}
 #wtip.on{opacity:1;transform:none}
 #wtip::after{content:"";position:absolute;left:calc(var(--ax,50%) - 9px);top:100%;border:9px solid transparent;border-top-color:var(--ink)}
@@ -200,12 +246,32 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
 
     <div class="band" aria-hidden="true" dir="ltr"><div class="flags" id="flags"></div></div>
 
+    <section class="goal reveal" id="goal" aria-live="polite">
+      <div class="gtop">
+        <h2><img class="ico i3d" src="/icons/trophy.webp" width="160" height="160" alt=""><span id="goalTitle"></span></h2>
+        <div class="gnums">
+          <div><strong dir="ltr"><span id="gCount">–</span> <span class="of">/ 1,000,000</span></strong><span data-t="statWords"></span></div>
+          <div><strong dir="ltr" id="gPct">–</strong><span id="gPctL"></span></div>
+          <div><strong dir="ltr" id="gCountries">–</strong><span id="gCountriesL"></span></div>
+        </div>
+      </div>
+      <div class="gbar" dir="ltr" role="img" id="gBar"><div class="gfill" id="gFill"></div><div id="gMarks"></div></div>
+      <p class="gnext" id="gNext"></p>
+    </section>
+
     <section class="sentence reveal" dir="ltr" id="sentenceBox">
       <span class="bob peek" aria-hidden="true"><img class="i3d" src="/icons/pen.webp" width="160" height="160" alt=""></span>
       <div class="meta mono"><span id="earlier"></span><span data-t="hover"></span></div>
       <p><span id="words"></span><span class="preview" id="preview"></span><span class="caret" aria-hidden="true"></span></p>
       <div class="toast mono" id="toast" aria-live="polite" hidden></div>
       <div id="confetti" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;overflow:hidden"></div>
+    </section>
+
+
+    <section class="search card reveal" id="searchBox" role="search">
+      <label for="q" id="searchTitle"></label>
+      <input id="q" type="search" dir="auto" maxlength="40" autocomplete="off" spellcheck="false">
+      <div class="sres" id="sres" aria-live="polite"></div>
     </section>
 
     <section class="cols">
@@ -236,6 +302,12 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
       </div>
     </section>
 
+
+    <section class="box reveal" id="hallBox" style="border-width:4px;padding:24px">
+      <span class="hrow"><img class="ico i3d" src="/icons/trophy.webp" width="160" height="160" alt="" loading="lazy"><span class="h" style="color:var(--gold-t);font-size:16px" id="hallTitle"></span></span>
+      <div class="halls" id="halls"></div>
+    </section>
+
     <section class="share reveal" id="share">
       <div class="hrow"><span class="bob" style="width:56px;flex:none" aria-hidden="true"><img class="i3d" src="/icons/party.webp" width="160" height="160" alt="" loading="lazy"></span><h2 id="shareTitle" style="font-size:30px"></h2><span class="bob" style="width:48px;flex:none;margin-inline-start:auto;animation-delay:-2s" aria-hidden="true"><img class="i3d" src="/icons/megaphone.webp" width="160" height="160" alt="" loading="lazy"></span></div>
       <div style="display:flex;gap:12px;flex-wrap:wrap">
@@ -243,6 +315,7 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
         <div class="pill me new" id="pMine" hidden><span style="font-size:13px;font-weight:700" id="pMineLabel"></span><strong dir="ltr" id="pMineNo"></strong></div>
       </div>
       <p class="msg" dir="auto"><span id="msg"></span> <span dir="ltr" style="color:var(--gold-t)" id="msgUrl"></span></p>
+      <div class="simg" id="simg" hidden><img id="simgPrev" alt=""><div class="btns"><button type="button" id="simgShare"></button><button type="button" class="alt" id="simgSave"></button></div></div>
       <div class="chips"><span style="font-size:14px;font-weight:700;color:var(--muted);margin-inline-end:4px" data-t="shareOn"></span><span id="chips" class="chips"></span><button type="button" class="sh" id="copy" style="background:transparent;color:var(--ink)"></button></div>
       <span class="small" data-t="copyHint"></span>
     </section>
