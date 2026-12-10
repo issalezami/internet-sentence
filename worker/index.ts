@@ -1,7 +1,10 @@
 // The Internet Sentence — one Cloudflare Worker serves the site (./public) and the API (/api/*).
 // Database: D1 (sentence-db). Cache: KV (sentence-cache). Payments: Paddle Billing.
 
+import { DurableObject } from 'cloudflare:workers';
+
 export interface Env {
+  PRESENCE: DurableObjectNamespace<Presence>; // live "online now" counter
   DB: D1Database;
   CACHE: KVNamespace;
   ASSETS: Fetcher;
@@ -232,6 +235,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
   const method = req.method;
 
+  if (method === 'GET' && path === '/online') {
+    if (req.headers.get('upgrade') !== 'websocket') throw new HttpError(426, 'websocket_only');
+    return env.PRESENCE.get(env.PRESENCE.idFromName('global')).fetch(req);
+  }
+
   if (method === 'GET' && path === '/config') {
     const dev = readDevice(req);
     return json({
@@ -386,6 +394,37 @@ async function sharePage(env: Env, n: number, url: URL): Promise<Response> {
 <meta http-equiv="refresh" content="0; url=/?w=${w.number}"></head><body style="background:#16140F;color:#F1EADB;font-family:system-ui">
 <p><a href="/?w=${w.number}" style="color:#F2C14E">${title}</a></p></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+}
+
+// ───────────── Online now ─────────────
+// One Durable Object holds a WebSocket per open page and tells everyone how many there are.
+// Uses the Hibernation API: while nothing changes the object sleeps and costs nothing, and
+// sockets stay open. Clients never send messages (incoming messages are what's billed);
+// the object pushes the count — when people join/leave (batched every 2 s) and every 30 s
+// as a keep-alive. Outgoing WebSocket messages are free.
+export class Presence extends DurableObject<Env> {
+  async fetch(req: Request): Promise<Response> {
+    if (req.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server);
+    server.send(JSON.stringify({ online: this.ctx.getWebSockets().length }));
+    await this.soon();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  async webSocketMessage() { /* clients don't talk; ignore */ }
+  async webSocketClose(ws: WebSocket) { try { ws.close(); } catch {} await this.soon(); }
+  async webSocketError() { await this.soon(); }
+  /** Broadcast within ~2 s, so a burst of joins becomes one message. */
+  private async soon() {
+    const at = await this.ctx.storage.getAlarm();
+    if (!at || at > Date.now() + 2000) await this.ctx.storage.setAlarm(Date.now() + 2000);
+  }
+  async alarm() {
+    const sockets = this.ctx.getWebSockets();
+    const msg = JSON.stringify({ online: sockets.length });
+    for (const ws of sockets) { try { ws.send(msg); } catch {} }
+    if (sockets.length) await this.ctx.storage.setAlarm(Date.now() + 30_000); // keep-alive + refresh
+  }
 }
 
 export default {

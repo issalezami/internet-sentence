@@ -15,11 +15,14 @@
     { "binding": "DB", "database_name": "sentence-db", "database_id": "d265ee97-bd78-4bd7-9138-39af51563aae", "migrations_dir": "worker/migrations" }
   ],
   "kv_namespaces": [{ "binding": "CACHE", "id": "f346bfb5b43b48188606cf554537d99c" }],
+  // Live "online now" counter (one SQLite-backed Durable Object; available on the free plan).
+  "durable_objects": { "bindings": [{ "name": "PRESENCE", "class_name": "Presence" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Presence"] }],
   "triggers": { "crons": ["0 * * * *"] },
   "vars": { "SITE_URL": "" },
   // Keep the Paddle text variables you add in the Cloudflare dashboard when the code redeploys.
   "keep_vars": true,
   "observability": { "enabled": true }
-  // Text variables (dashboard): PADDLE_ENV, PADDLE_CLIENT_TOKEN, PADDLE_PRICE_2, PADDLE_PRICE_5, PADDLE_PRICE_10
-  // Secrets (dashboard, type Secret): PADDLE_WEBHOOK_SECRET, ADMIN_TOKEN, IP_SALT
+  // Text variables (dashboard): PADDLE_ENV, PADDLE_CLIENT_TOKEN, PADDLE_PRICE_5, PADDLE_PRICE_10, TURNSTILE_SITE_KEY
+  // Secrets (dashboard, type Secret): PADDLE_WEBHOOK_SECRET, ADMIN_TOKEN, IP_SALT, TURNSTILE_SECRET
 }

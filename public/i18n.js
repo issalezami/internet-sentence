@@ -104,3 +104,11 @@ export const THEME_LABEL = {
   id: ["Mode terang", "Mode gelap"], ms: ["Mod cerah", "Mod gelap"], fil: ["Light mode", "Dark mode"], vi: ["Chế độ sáng", "Chế độ tối"],
   th: ["โหมดสว่าง", "โหมดมืด"], zh: ["浅色模式", "深色模式"], ja: ["ライトモード", "ダークモード"], ko: ["라이트 모드", "다크 모드"], sw: ["Hali ya mwanga", "Hali ya giza"],
 };
+
+// Live counter at the top of the page: "<n> online now".
+export const ONLINE_LABEL = {
+  en: "online now", ar: "متصل الآن", es: "en línea ahora", fr: "en ligne maintenant", pt: "online agora", de: "gerade online", it: "online ora",
+  ru: "сейчас онлайн", uk: "зараз онлайн", pl: "teraz online", nl: "nu online", tr: "şu an çevrimiçi", fa: "هم‌اکنون آنلاین", ur: "ابھی آن لائن",
+  hi: "अभी ऑनलाइन", bn: "এখন অনলাইনে", id: "online sekarang", ms: "dalam talian sekarang", fil: "online ngayon", vi: "đang trực tuyến",
+  th: "ออนไลน์ตอนนี้", zh: "人在线", ja: "人がオンライン", ko: "명 접속 중", sw: "mtandaoni sasa",
+};

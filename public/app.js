@@ -1,5 +1,5 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_LABEL } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_LABEL, ONLINE_LABEL } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -48,6 +48,7 @@ function setLang(lang) {
   t.notes = [t.note1, t.note2, t.note3];
   S.t = t;
   renderThemeBtn();
+  $('onlineLabel').textContent = ONLINE_LABEL[S.lang] || ONLINE_LABEL.en;
   const dir = RTL.includes(S.lang) ? 'rtl' : 'ltr';
   document.documentElement.lang = S.lang;
   $('root').dir = dir;
@@ -528,6 +529,37 @@ function decorate() {
   $('flags').innerHTML = `<span>${f}</span><span>${f}</span>`;
 }
 
+// ───────── online now ─────────
+// One WebSocket to the server's Presence object, which pushes the number of open pages.
+// Closed a minute after the tab is hidden (so the count means "people here now") and
+// reopened when the visitor comes back. Reconnects with back-off if the network drops.
+const online = { ws: null, retry: 1000, hideTimer: 0 };
+function connectOnline() {
+  if (online.ws || document.hidden || !('WebSocket' in window)) return;
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/online`);
+  online.ws = ws;
+  ws.onmessage = (e) => {
+    try {
+      const n = JSON.parse(e.data).online;
+      if (typeof n !== 'number') return;
+      $('onlineBar').hidden = false;
+      countTo($('onlineNo'), n);
+      online.retry = 1000;
+    } catch {}
+  };
+  ws.onclose = () => {
+    online.ws = null;
+    if (document.hidden) return;
+    setTimeout(connectOnline, online.retry);
+    online.retry = Math.min(online.retry * 2, 60000);
+  };
+}
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(online.hideTimer);
+  if (document.hidden) online.hideTimer = setTimeout(() => online.ws?.close(), 60000);
+  else connectOnline();
+});
+
 // ───────── light / dark ─────────
 // The inline script in <head> already applied the saved choice (or the device setting) before
 // the first paint. This keeps the toggle in sync and follows the device if no choice was made.
@@ -584,6 +616,7 @@ function setupMotion() {
 // ───────── start ─────────
 (async function start() {
   applyTheme(theme());
+  connectOnline();
   setupMotion();
   S.country = store.get('country') || 'OM';
   $('handle').value = store.get('handle') ? '@' + store.get('handle') : '';
