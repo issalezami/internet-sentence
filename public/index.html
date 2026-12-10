@@ -64,15 +64,6 @@ h1 span{display:inline-block;margin-top:10px;background:var(--gold);color:var(--
 .w.ms{background:linear-gradient(90deg,#FFC93C,#FF7A7A,#5AA9FF,#3FD49A,#FFC93C);box-shadow:0 0 0 3px var(--ink),0 0 18px rgba(255,201,60,.55);background-size:300% 100%;color:#16140F;padding:0 8px;font-weight:700;animation:msShine 5s linear infinite;cursor:help}
 .w.ms::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:4px;background:url(/icons/trophy.webp) center/contain no-repeat;vertical-align:-.05em}
 @keyframes msShine{to{background-position:300% 0}}
-.halls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-.hall{border:3px solid var(--ink);padding:14px;display:flex;flex-direction:column;gap:6px;min-height:120px}
-.hall .no{font:700 14px 'Space Mono',monospace;color:var(--muted)}
-.hall .wd{font-size:24px;font-weight:700;overflow-wrap:anywhere}
-.hall .by{font-size:14px;color:var(--muted)}
-.hall.got{border-color:var(--gold);box-shadow:6px 6px 0 var(--gold)}
-.hall.got .wd{background:linear-gradient(90deg,#F2C14E,#F4A7A0,#8FB8F2,#9ED9B8);color:#16140F;padding:0 6px;align-self:flex-start}
-.hall.next{border-style:dashed}.hall.next .wd{font-size:16px;color:var(--gold-t)}
-.hall.later{opacity:.5}
 /* ── search ── */
 .search{display:flex;flex-direction:column;gap:12px}
 .search label{font-weight:700}
@@ -296,16 +287,10 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
           <div class="stat tilt"><img class="ico i3d" src="/icons/map.webp" width="160" height="160" alt="" loading="lazy"><strong dir="ltr" id="sCountries">–</strong><span data-t="statCountries"></span></div>
           <div class="stat tilt"><img class="ico i3d" src="/icons/star.webp" width="160" height="160" alt="" loading="lazy"><strong dir="ltr" id="sGold">–</strong><span data-t="statGold"></span></div>
         </div>
-        <div class="box tilt" id="goldBox" hidden><span class="hrow"><img class="ico i3d" src="/icons/trophy.webp" width="160" height="160" alt="" loading="lazy"><span class="h" style="color:var(--mint-t)" data-t="goldToday"></span></span><div id="gold" style="display:flex;flex-direction:column;gap:10px"></div></div>
         <div class="box tilt" id="topBox" hidden><span class="hrow"><img class="ico i3d" src="/icons/globe.webp" width="256" height="256" alt="" loading="lazy"><span class="h" style="color:var(--pink-t)" id="topTitle"></span></span><div id="top" style="display:flex;flex-direction:column;gap:10px"></div></div>
       </div>
     </section>
 
-
-    <section class="box reveal" id="hallBox" style="border-width:4px;padding:24px">
-      <span class="hrow"><img class="ico i3d" src="/icons/trophy.webp" width="160" height="160" alt="" loading="lazy"><span class="h" style="color:var(--gold-t);font-size:16px" id="hallTitle"></span></span>
-      <div class="halls" id="halls"></div>
-    </section>
 
     <section class="share reveal" id="share">
       <div class="hrow"><span class="bob" style="width:56px;flex:none" aria-hidden="true"><img class="i3d" src="/icons/party.webp" width="160" height="160" alt="" loading="lazy"></span><h2 id="shareTitle" style="font-size:30px"></h2><span class="bob" style="width:48px;flex:none;margin-inline-start:auto;animation-delay:-2s" aria-hidden="true"><img class="i3d" src="/icons/megaphone.webp" width="160" height="160" alt="" loading="lazy"></span></div>

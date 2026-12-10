@@ -76,12 +76,10 @@ function setLang(lang) {
   $('gCountriesL').textContent = t.goalCountries;
   $('searchTitle').textContent = t.searchTitle;
   $('q').placeholder = t.searchPh;
-  $('hallTitle').textContent = t.msWord;
   $('simgShare').textContent = t.shareImg;
   $('simgSave').textContent = t.saveImg;
   countryIdx = null;
   renderGoal();
-  renderHalls();
   if ($('q').value) runSearch();
 }
 function renderLegalLinks() {
@@ -153,19 +151,6 @@ function renderGoal() {
   $('gMarks').innerHTML = MILESTONES.map((m, i) => `<div class="gmark${last >= m ? ' done' : ''}" style="left:${logPos(m)}%"><span>${MS_LABEL[i]}</span></div>`).join('');
   const next = MILESTONES.find((m) => m > last);
   $('gNext').textContent = next ? S.t.goalNext.replace('{n}', fmt(next - last)).replace('{m}', fmt(next)) : '';
-}
-function renderHalls() {
-  if (!S.t.msWord) return;
-  const got = new Map((S.stats?.milestones || []).map((w) => [w.number, w]));
-  const next = MILESTONES.find((m) => m > latestNo());
-  const dn = names();
-  $('halls').innerHTML = MILESTONES.map((m) => {
-    const w = got.get(m);
-    const label = `#${fmt(m)}${m === 1 ? ' · ' + esc(S.t.msFirst) : ''}`;
-    if (w) return `<div class="hall got"><span class="no">${label}</span><span class="wd">${esc(w.word)}</span><span class="by">${flag(w.country)} ${w.handle ? '<bdi>@' + esc(w.handle) + '</bdi> · ' : ''}${esc(cname(w.country, dn))}</span></div>`;
-    if (m === next) return `<div class="hall next"><span class="no">${label}</span><span class="wd">${esc(S.t.msOpen)}</span></div>`;
-    return `<div class="hall later"><span class="no">${label}</span><span class="wd">…</span></div>`;
-  }).join('');
 }
 
 // ───────── search inside the sentence ─────────
@@ -456,12 +441,9 @@ function renderStats() {
   const s = S.stats;
   if (!s) return;
   renderGoal();
-  renderHalls();
   countTo($('sWords'), s.total_words);
   countTo($('sCountries'), s.countries);
   countTo($('sGold'), s.gold_words);
-  $('goldBox').hidden = !s.goldToday?.length;
-  $('gold').innerHTML = (s.goldToday || []).map((g) => `<div class="row"><span class="goldw">${esc(g.word)}</span><span class="mono" dir="ltr" style="font-size:14px;color:var(--muted)">${flag(g.country)} ${g.handle ? '<bdi>@' + esc(g.handle) + '</bdi>' : ''}</span></div>`).join('');
   const top = s.topCountries || [];
   $('topBox').hidden = !top.length;
   $('topTitle').textContent = S.t.topCountries.replace(/·.*$/, '').trim();

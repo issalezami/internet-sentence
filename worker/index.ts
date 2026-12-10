@@ -35,8 +35,6 @@ const REGIONS = new Set(
 );
 const LANGS = new Set('en ar es fr pt de it ru uk pl nl tr fa ur hi bn id ms fil vi th zh ja ko sw'.split(' '));
 const WORD_COLS = 'number, word, tier, handle, country';
-/** Word numbers that are celebrated: the first word, then every power of ten from a thousand to the goal. */
-const MILESTONES = [1, 1000, 10000, 100000, 1000000];
 
 // ───────────── helpers ─────────────
 class HttpError extends Error {
@@ -163,16 +161,12 @@ async function stats(env: Env) {
   if (statsMemo && Date.now() - statsMemo.at < 10_000) return statsMemo.value;
   const cached = await env.CACHE.get('stats', 'json');
   if (cached) { statsMemo = { at: Date.now(), value: cached }; return cached; }
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
-  const [totals, top, gold, milestones] = await env.DB.batch([
+  const [totals, top] = await env.DB.batch([
     env.DB.prepare(`SELECT COUNT(*) AS total_words, COUNT(DISTINCT country) AS countries,
                     SUM(CASE WHEN tier = 10 THEN 1 ELSE 0 END) AS gold_words FROM words WHERE hidden = 0`),
     env.DB.prepare(`SELECT country, COUNT(*) AS words FROM words WHERE hidden = 0 GROUP BY country ORDER BY words DESC LIMIT 6`),
-    env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND tier = 10 AND created_at >= ?1 ORDER BY number DESC LIMIT 4`).bind(startOfDay.toISOString()),
-    env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND number IN (${MILESTONES.join(',')}) ORDER BY number`),
   ]);
-  const out = { ...(totals.results[0] as object), topCountries: top.results, goldToday: gold.results, milestones: milestones.results };
+  const out = { ...(totals.results[0] as object), topCountries: top.results };
   try { await env.CACHE.put('stats', JSON.stringify(out), { expirationTtl: 300 }); } catch (e) { console.warn('stats cache not saved', e); }
   statsMemo = { at: Date.now(), value: out };
   return out;
