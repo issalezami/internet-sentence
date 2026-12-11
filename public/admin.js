@@ -147,7 +147,7 @@ function row(w) {
       w.hidden = hide ? 1 : 0;
       tr.replaceWith(row(w));
       api('/admin/summary').then(renderSummary).catch(() => {});
-    } catch (e) { btn.disabled = false; handle(e); }
+    } catch (e) { btn.disabled = false; if (e.message === 'refunded') alert('هذه الكلمة مُستردة ولا يمكن إرجاعها.'); else handle(e); }
   };
   act.append(btn);
   return tr;

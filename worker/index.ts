@@ -190,8 +190,9 @@ async function refreshCaches(env: Env) {
   try { await env.CACHE.delete('stats'); } catch (e) { console.warn('stats cache not cleared', e); }
 }
 
+// Totals come from country_counts (kept by triggers, migration 0008): ~250 rows instead of every word.
 async function totalWords(env: Env) {
-  const r = await env.DB.prepare(`SELECT COUNT(*) AS n FROM words WHERE hidden = 0`).first<{ n: number }>();
+  const r = await env.DB.prepare(`SELECT COALESCE(SUM(words), 0) AS n FROM country_counts`).first<{ n: number }>();
   return r?.n ?? 0;
 }
 
@@ -201,9 +202,9 @@ async function stats(env: Env) {
   const cached = await env.CACHE.get('stats', 'json');
   if (cached) { statsMemo = { at: Date.now(), value: cached }; return cached; }
   const [totals, top, open] = await env.DB.batch([
-    env.DB.prepare(`SELECT COUNT(*) AS total_words, COUNT(DISTINCT country) AS countries,
-                    SUM(CASE WHEN tier = 10 THEN 1 ELSE 0 END) AS gold_words FROM words WHERE hidden = 0`),
-    env.DB.prepare(`SELECT country, COUNT(*) AS words FROM words WHERE hidden = 0 GROUP BY country ORDER BY words DESC LIMIT 6`),
+    env.DB.prepare(`SELECT COALESCE(SUM(words), 0) AS total_words, COALESCE(SUM(words > 0), 0) AS countries,
+                    COALESCE(SUM(gold), 0) AS gold_words FROM country_counts`),
+    env.DB.prepare(`SELECT country, words FROM country_counts WHERE words > 0 ORDER BY words DESC LIMIT 6`),
     env.DB.prepare(OPEN_SEATS),
   ]);
   const out = { ...(totals.results[0] as object), topCountries: top.results, open: (open.results as { m: number }[]).map((r) => r.m) };
@@ -331,10 +332,13 @@ async function search(env: Env, rawQ: string, cc: string) {
 /** Paddle-Signature: "ts=…;h1=…", where h1 = HMAC-SHA256(secret, `${ts}:${rawBody}`). */
 async function verifyPaddle(env: Env, header: string | null, body: string) {
   if (!env.PADDLE_WEBHOOK_SECRET || !header) return false;
-  const parts = Object.fromEntries(header.split(';').map((p) => p.split('=') as [string, string]));
-  if (!parts.ts || !parts.h1) return false;
-  if (Math.abs(Date.now() / 1000 - Number(parts.ts)) > 300) return false; // replay window: 5 minutes
-  return safeEqual(await hmac(env.PADDLE_WEBHOOK_SECRET, `${parts.ts}:${body}`), parts.h1);
+  const pairs = header.split(';').map((p) => p.split('=') as [string, string]);
+  const ts = pairs.find(([k]) => k === 'ts')?.[1];
+  const sigs = pairs.filter(([k, v]) => k === 'h1' && v).map(([, v]) => v);   // two h1 values while a secret is rotated
+  if (!ts || !sigs.length) return false;
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false; // replay window: 5 minutes
+  const expected = await hmac(env.PADDLE_WEBHOOK_SECRET, `${ts}:${body}`);
+  return sigs.some((h) => safeEqual(expected, h));
 }
 
 type PaddleTxn = {
@@ -611,7 +615,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (method === 'POST' && path === '/admin/hide') {
       const body = (await req.json().catch(() => ({}))) as { number?: number; hidden?: boolean };
       if (!Number.isInteger(body.number)) throw new HttpError(400, 'bad_request');
-      await env.DB.prepare(`UPDATE words SET hidden = ?2 WHERE number = ?1`).bind(body.number, body.hidden === false ? 0 : 1).run();
+      const restore = body.hidden === false;
+      // A refunded word stays out: the buyer got their money back.
+      const r = await env.DB.prepare(`UPDATE words SET hidden = ?2 WHERE number = ?1
+        AND NOT (?2 = 0 AND order_id IN (SELECT id FROM orders WHERE refunded_at IS NOT NULL))`).bind(body.number, restore ? 0 : 1).run();
+      if (restore && !r.meta.changes) throw new HttpError(409, 'refunded');
       await refreshCaches(env);
       await forgetChunk(env, body.number as number);
       overviewMemo.clear();
@@ -665,7 +673,7 @@ async function adminSummary(env: Env) {
     env.DB.prepare(`SELECT substr(datetime(completed_at, '+4 hours'), 1, 10) AS day, COALESCE(SUM(tier), 0) AS usd FROM orders
       WHERE ${PAID} AND refunded_at IS NULL AND completed_at >= ?1 GROUP BY day`).bind(from),
     env.DB.prepare(`SELECT country, COUNT(*) AS n FROM words WHERE hidden = 0 GROUP BY country ORDER BY n DESC LIMIT 10`),
-    env.DB.prepare(`SELECT COUNT(*) AS n FROM orders WHERE status = 'created' AND created_at >= ?1`).bind(omanDayStart(6)),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM orders WHERE status <> 'completed' AND paddle_txn_id IS NULL AND created_at >= ?1`).bind(omanDayStart(6)),
   ]);
   const money = m.results[0] as Record<string, number>;
   const net = money.gross - money.refunded;
