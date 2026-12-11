@@ -91,6 +91,7 @@ function renderLegalLinks() {
     a.href = S.lang === 'en' || !LEGAL_NAV[S.lang] ? '/' + page : `/${S.lang}/${page}`;
     a.textContent = labels[page];
   }
+  $('lnk-pricing').textContent = labels.pricing || 'Pricing';   // the pricing page is English only
 }
 
 const names = () => { try { return new Intl.DisplayNames([S.lang], { type: 'region' }); } catch { return null; } };
