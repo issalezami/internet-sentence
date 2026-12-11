@@ -662,6 +662,12 @@ async function start() {
   setLang(pickLang());
   readColors();
   try { S.mine = JSON.parse(store.get('mine') || 'null'); } catch {}
+  if (S.mine?.number) {   // forget a remembered word that is no longer in the sentence (removed or refunded)
+    try {
+      const r = await fetch(`/api/chunk/${Math.floor((S.mine.number - 1) / PAGE)}`);
+      if (r.ok) { const { words = [] } = await r.json(); if (!words.some((w) => w.number === S.mine.number && w.word === S.mine.word)) { S.mine = null; store.set('mine', ''); } }
+    } catch {}
+  }
   $('mineB').hidden = !S.mine?.number;
   renderCountries();
   resize();

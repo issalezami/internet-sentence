@@ -437,6 +437,17 @@ function renderStats() {
 }
 
 // ───────── share ─────────
+// The word this browser remembers as "yours" must still be in the sentence (it may have been removed or refunded).
+// Forget it only when the server clearly says it is gone; a network error keeps it.
+async function checkMine() {
+  const m = S.mine; if (!m) return;
+  try {
+    const r = await fetch(`/api/chunk/${Math.floor((m.number - 1) / 500)}`);
+    if (!r.ok) return;
+    const { words = [] } = await r.json();
+    if (!words.some((w) => w.number === m.number && w.word === m.word)) { S.mine = null; store.set('mine', ''); }
+  } catch {}
+}
 function siteUrl() { return (S.cfg?.siteUrl || location.origin).replace(/\/$/, ''); }
 function renderShare() {
   const t = S.t;
@@ -836,7 +847,7 @@ function setupMotion() {
     if (!store.get('country') && S.cfg.country && REGIONS.includes(S.cfg.country)) { S.country = S.cfg.country; $('country').value = S.country; }
   } catch {}
   renderTiers();
-  await Promise.all([loadSentence(), loadStats()]);
+  await Promise.all([loadSentence(), loadStats(), checkMine()]);
   renderShare();
   schedulePoll();
   setInterval(() => { if (!document.hidden) loadStats(); }, 30000);
