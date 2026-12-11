@@ -1,6 +1,6 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
 import { audio, unlockAudio, startMusic, stopMusic, blip, fanfare, sparkle } from './music.js';
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T, GIFT_KEYS, GIFT_T } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T, GIFT_KEYS, GIFT_T, BOT_BLOCKED } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -52,6 +52,7 @@ function setLang(lang) {
   SENT_KEYS.forEach((k, i) => (t[k] = sent[i] ?? SENT_T.en[i]));
   const seat = SEAT_T[S.lang] || SEAT_T.en;
   SEAT_KEYS.forEach((k, i) => (t[k] = seat[i] ?? SEAT_T.en[i]));
+  t.botBlocked = BOT_BLOCKED[S.lang] || BOT_BLOCKED.en;
   const gift = GIFT_T[S.lang] || GIFT_T.en;
   GIFT_KEYS.forEach((k, i) => (t[k] = gift[i] ?? GIFT_T.en[i]));
   // Keep "#1,003" in one piece inside right-to-left sentences (otherwise it shows as "1,003#").
@@ -638,6 +639,7 @@ function showError(key) {
 }
 /** Bot-check failure, with the exact reason at the end so it can be diagnosed from a screenshot. */
 function showBotError(code) {
+  if (code === 'blocked' || code === 'not-loaded') { showError('botBlocked'); $('err').textContent += ` (${code})`; return; }
   showError('botFail');
   if (code) $('err').textContent += ` (${code})`;
 }
@@ -722,29 +724,39 @@ async function wordLanded(d) {
 // ───────── free word: bot check + submit ─────────
 // Turnstile (Cloudflare's CAPTCHA replacement) usually passes invisibly; it only asks for a
 // click when it is unsure. Loaded only when the free tier is chosen and a site key is set.
-let ts = { loading: null, id: null, token: null, waiters: [] };
+let ts = { loading: null, id: null, token: null, waiters: [], err: null };
+const tsDone = (tok) => ts.waiters.splice(0).forEach((w) => w(tok));
 function loadTurnstile() {
   const key = S.cfg?.turnstileSiteKey;
   if (!key || ts.loading) return;
-  ts.loading = new Promise((ok) => {
+  ts.loading = new Promise((ok, fail) => {
+    if (window.turnstile) return ok();
     window.onTurnstileLoad = ok;
     const sc = document.createElement('script');
     sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit';
     sc.async = true; sc.defer = true;
+    sc.onerror = () => { sc.remove(); fail(new Error('blocked')); };   // a content blocker or the network stopped it
     document.head.appendChild(sc);
   }).then(() => {
-    ts.id = window.turnstile.render('#tsBox', {
-      sitekey: key, appearance: 'interaction-only', theme: ['paper', 'desert', 'rose'].includes(theme()) ? 'light' : 'dark', language: S.lang,
-      callback: (tok) => { ts.token = tok; ts.waiters.splice(0).forEach((w) => w(tok)); },
+    const opts = {
+      sitekey: key, appearance: 'interaction-only', theme: ['paper', 'desert', 'rose'].includes(theme()) ? 'light' : 'dark',
+      callback: (tok) => { ts.token = tok; ts.err = null; tsDone(tok); },
       'expired-callback': () => (ts.token = null),
-      'error-callback': (code) => { ts.token = null; ts.err = String(code || 'error'); ts.waiters.splice(0).forEach((w) => w(null)); },
-    });
+      'error-callback': (code) => { ts.token = null; ts.err = String(code || 'error'); tsDone(null); },
+    };
+    try { ts.id = window.turnstile.render('#tsBox', { ...opts, language: S.lang }); }
+    catch { ts.id = window.turnstile.render('#tsBox', { ...opts, language: 'auto' }); }   // a language Turnstile doesn't have
+  }).catch(() => {
+    ts.loading = null;            // let the next try load it again
+    ts.err = 'blocked';
+    tsDone(null);
   });
 }
 function turnstileToken() {
   if (!S.cfg?.turnstileSiteKey) return Promise.resolve(null);
   if (ts.token) return Promise.resolve(ts.token);
   ts.err = null;
+  if (ts.id != null && window.turnstile) { try { window.turnstile.reset(ts.id); } catch {} }   // ask again after a failure
   loadTurnstile();
   return new Promise((ok) => { ts.waiters.push(ok); setTimeout(() => ok(null), 20000); });
 }

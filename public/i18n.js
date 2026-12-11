@@ -259,3 +259,32 @@ export const GIFT_T = {
   ko: ["선물이 도착했어요: 황금 단어 하나 🎁", "단어를 쓰면 무료로 황금색으로 문장에 추가돼요. 이 링크는 {date}까지 한 번만 쓸 수 있어요.", "내 황금 단어 추가", "이 선물 링크는 유효하지 않거나, 이미 사용됐거나, 만료됐어요."],
   sw: ["Una zawadi: neno la dhahabu 🎁", "Andika neno lako na litaingia kwenye sentensi kwa rangi ya dhahabu, bure. Kiungo hiki kinafanya kazi mara moja, hadi {date}.", "Ongeza neno langu la dhahabu", "Kiungo hiki cha zawadi si sahihi, kimeshatumika au muda wake umeisha."],
 };
+
+// The human check (Turnstile) could not load: usually a content blocker or an in-app browser.
+export const BOT_BLOCKED = {
+  en: "The quick human check couldn't load. Turn off any content blocker for this site, or open it in another browser, then try again.",
+  ar: "تعذّر تحميل التحقق السريع. أوقف مانع المحتوى أو الإعلانات لهذا الموقع، أو افتحه في متصفح آخر، ثم حاول مرة أخرى.",
+  es: "No se pudo cargar la verificación rápida. Desactiva el bloqueador de contenido para este sitio o ábrelo en otro navegador y vuelve a intentarlo.",
+  fr: "La vérification rapide n’a pas pu se charger. Désactivez le bloqueur de contenu pour ce site ou ouvrez-le dans un autre navigateur, puis réessayez.",
+  pt: "Não foi possível carregar a verificação rápida. Desative o bloqueador de conteúdo para este site ou abra-o em outro navegador e tente de novo.",
+  de: "Die kurze Prüfung konnte nicht geladen werden. Schalte den Inhaltsblocker für diese Seite aus oder öffne sie in einem anderen Browser und versuche es erneut.",
+  it: "Non è stato possibile caricare la verifica rapida. Disattiva il blocco contenuti per questo sito o aprilo in un altro browser, poi riprova.",
+  ru: "Не удалось загрузить быструю проверку. Отключите блокировщик контента для этого сайта или откройте его в другом браузере и попробуйте снова.",
+  uk: "Не вдалося завантажити швидку перевірку. Вимкніть блокувальник вмісту для цього сайту або відкрийте його в іншому браузері й спробуйте ще раз.",
+  pl: "Nie udało się wczytać szybkiej weryfikacji. Wyłącz blokowanie treści dla tej strony lub otwórz ją w innej przeglądarce i spróbuj ponownie.",
+  nl: "De snelle controle kon niet laden. Zet je contentblocker uit voor deze site of open hem in een andere browser en probeer het opnieuw.",
+  tr: "Hızlı doğrulama yüklenemedi. Bu site için içerik engelleyiciyi kapat veya başka bir tarayıcıda aç, sonra tekrar dene.",
+  fa: "بررسی سریع بارگذاری نشد. مسدودکنندهٔ محتوا را برای این سایت خاموش کن یا آن را در مرورگر دیگری باز کن و دوباره امتحان کن.",
+  ur: "فوری تصدیق لوڈ نہیں ہو سکی۔ اس سائٹ کے لیے مواد روکنے والا بند کریں یا اسے کسی دوسرے براؤزر میں کھولیں، پھر دوبارہ کوشش کریں۔",
+  hi: "तेज़ जाँच लोड नहीं हो सकी। इस साइट के लिए कंटेंट ब्लॉकर बंद करें या इसे किसी दूसरे ब्राउज़र में खोलें, फिर दोबारा कोशिश करें।",
+  bn: "দ্রুত যাচাই লোড হয়নি। এই সাইটের জন্য কনটেন্ট ব্লকার বন্ধ করুন বা অন্য ব্রাউজারে খুলুন, তারপর আবার চেষ্টা করুন।",
+  id: "Verifikasi cepat gagal dimuat. Matikan pemblokir konten untuk situs ini atau buka di browser lain, lalu coba lagi.",
+  ms: "Pengesahan pantas gagal dimuatkan. Matikan penyekat kandungan untuk laman ini atau bukanya dalam pelayar lain, kemudian cuba lagi.",
+  fil: "Hindi ma-load ang mabilis na pag-check. I-off ang content blocker para sa site na ito o buksan ito sa ibang browser, saka subukan ulit.",
+  vi: "Không tải được bước xác minh nhanh. Hãy tắt trình chặn nội dung cho trang này hoặc mở bằng trình duyệt khác rồi thử lại.",
+  th: "โหลดการตรวจสอบด่วนไม่ได้ ปิดตัวบล็อกเนื้อหาสำหรับเว็บนี้ หรือเปิดด้วยเบราว์เซอร์อื่น แล้วลองอีกครั้ง",
+  zh: "快速验证无法加载。请为本网站关闭内容拦截器，或换一个浏览器打开，然后重试。",
+  ja: "かんたん確認を読み込めませんでした。このサイトのコンテンツブロッカーをオフにするか、別のブラウザで開いてからもう一度お試しください。",
+  ko: "빠른 확인을 불러오지 못했어요. 이 사이트의 콘텐츠 차단기를 끄거나 다른 브라우저로 열고 다시 시도해 주세요.",
+  sw: "Ukaguzi wa haraka haukupakia. Zima kizuia maudhui kwa tovuti hii au ifungue kwenye kivinjari kingine, kisha ujaribu tena.",
+};
