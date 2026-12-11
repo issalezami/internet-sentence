@@ -443,7 +443,7 @@ async function readPartnerLinks() {
 async function addGiftWord(word, handle) {
   setBusy(true);
   const token = await turnstileToken();
-  if (S.cfg?.turnstileSiteKey && !token) { setBusy(false); return showError('botFail'); }
+  if (S.cfg?.turnstileSiteKey && !token) { setBusy(false); return showBotError(ts.err || (window.turnstile ? 'no-token' : 'not-loaded')); }
   try {
     const res = await fetch('/api/invite/redeem', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -454,7 +454,8 @@ async function addGiftWord(word, handle) {
     if (!res.ok) {
       setBusy(false);
       if (['invite_used', 'invite_expired', 'invite_invalid'].includes(data.error)) return leaveGift('giftBad');
-      const map = { bot_check: 'botFail', word_not_allowed: 'badWord', bad_handle: 'badHandle' };
+      if (data.error === 'bot_check') return showBotError('srv:' + (data.codes || []).join(','));
+      const map = { word_not_allowed: 'badWord', bad_handle: 'badHandle' };
       return showError(map[data.error] || 'payError');
     }
     store.set('handle', handle || '');
@@ -635,6 +636,11 @@ function showError(key) {
   el.hidden = !key;
   el.textContent = key ? S.t[key] || S.t.payError : '';
 }
+/** Bot-check failure, with the exact reason at the end so it can be diagnosed from a screenshot. */
+function showBotError(code) {
+  showError('botFail');
+  if (code) $('err').textContent += ` (${code})`;
+}
 function setBusy(b) { S.busy = b; $('addBtn').disabled = b; renderTiers(); }
 
 function initPaddle() {
@@ -731,20 +737,21 @@ function loadTurnstile() {
       sitekey: key, appearance: 'interaction-only', theme: ['paper', 'desert', 'rose'].includes(theme()) ? 'light' : 'dark', language: S.lang,
       callback: (tok) => { ts.token = tok; ts.waiters.splice(0).forEach((w) => w(tok)); },
       'expired-callback': () => (ts.token = null),
-      'error-callback': () => (ts.token = null),
+      'error-callback': (code) => { ts.token = null; ts.err = String(code || 'error'); ts.waiters.splice(0).forEach((w) => w(null)); },
     });
   });
 }
 function turnstileToken() {
   if (!S.cfg?.turnstileSiteKey) return Promise.resolve(null);
   if (ts.token) return Promise.resolve(ts.token);
+  ts.err = null;
   loadTurnstile();
   return new Promise((ok) => { ts.waiters.push(ok); setTimeout(() => ok(null), 20000); });
 }
 async function addFreeWord(word, handle) {
   setBusy(true);
   const token = await turnstileToken();
-  if (S.cfg?.turnstileSiteKey && !token) { setBusy(false); return showError('botFail'); }
+  if (S.cfg?.turnstileSiteKey && !token) { setBusy(false); return showBotError(ts.err || (window.turnstile ? 'no-token' : 'not-loaded')); }
   try {
     const res = await fetch('/api/free', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -754,7 +761,8 @@ async function addFreeWord(word, handle) {
     if (token && window.turnstile) { ts.token = null; window.turnstile.reset(ts.id); } // tokens are single-use
     if (!res.ok) {
       setBusy(false);
-      const map = { free_used: 'alreadyUsed', too_many_free: 'tooMany', bot_check: 'botFail', word_not_allowed: 'badWord', bad_handle: 'badHandle' };
+      if (data.error === 'bot_check') return showBotError('srv:' + (data.codes || []).join(','));
+      const map = { free_used: 'alreadyUsed', too_many_free: 'tooMany', word_not_allowed: 'badWord', bad_handle: 'badHandle' };
       if (data.error === 'free_used') { S.freeUsed = true; S.tier = 5; renderTiers(); }
       return showError(map[data.error] || 'payError');
     }

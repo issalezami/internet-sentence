@@ -57,7 +57,7 @@ const NEXT_GOLD = `COALESCE((${OPEN_SEATS} LIMIT 1), ${SEQ} + 1)`;
 
 // ───────────── helpers ─────────────
 class HttpError extends Error {
-  constructor(public status: number, msg: string) { super(msg); }
+  constructor(public status: number, msg: string, public codes?: string[]) { super(msg); }
 }
 const json = (data: unknown, status = 200, headers: HeadersInit = {}) =>
   new Response(JSON.stringify(data), {
@@ -384,14 +384,21 @@ const deviceHash = async (env: Env, id: string) => (await sha256(`${env.IP_SALT 
 async function freeUsed(env: Env, id: string) {
   return !!(await env.DB.prepare(`SELECT 1 FROM free_claims WHERE device_hash = ?1`).bind(await deviceHash(env, id)).first());
 }
-async function verifyTurnstile(env: Env, token: unknown, ip: string): Promise<boolean> {
-  if (typeof token !== 'string' || !token || token.length > 2048) return false;
+/** Throws bot_check with Cloudflare's error codes (e.g. invalid-input-secret), so a failure can be told apart. */
+async function requireHuman(env: Env, token: unknown, ip: string) {
+  if (!env.TURNSTILE_SECRET) return;
+  const codes = await turnstileErrors(env, token, ip);
+  if (codes) { console.warn('turnstile failed', codes); throw new HttpError(403, 'bot_check', codes); }
+}
+async function turnstileErrors(env: Env, token: unknown, ip: string): Promise<string[] | null> {
+  if (typeof token !== 'string' || !token || token.length > 2048) return ['missing-input-response'];
   const form = new FormData();
   form.append('secret', env.TURNSTILE_SECRET!);
   form.append('response', token);
   form.append('remoteip', ip);
   const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
-  return ((await r.json().catch(() => ({}))) as { success?: boolean }).success === true;
+  const out = (await r.json().catch(() => ({}))) as { success?: boolean; 'error-codes'?: string[]; hostname?: string };
+  return out.success === true ? null : [...(out['error-codes'] ?? ['siteverify-' + r.status]), ...(out.hostname ? ['host:' + out.hostname] : [])];
 }
 
 // ───────────── routes ─────────────
@@ -444,7 +451,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const code = cleanInvite(body.code);
     const input = parseWordInput({ ...body, tier: 10, country: visitorCountry(req) });
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
-    if (env.TURNSTILE_SECRET && !(await verifyTurnstile(env, body.turnstile, ip))) throw new HttpError(403, 'bot_check');
+    await requireHuman(env, body.turnstile, ip);
     const problem = await inviteProblem(env, code);
     if (problem) throw new HttpError(problem === 'invite_invalid' ? 404 : 410, problem);
     // One transaction: claim the code, then add the word only if this request claimed it.
@@ -472,7 +479,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const dev = readDevice(req);
     if (!dev.known) throw new HttpError(400, 'no_device'); // the page sets the cookie via /api/config first
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
-    if (env.TURNSTILE_SECRET && !(await verifyTurnstile(env, body.turnstile, ip))) throw new HttpError(403, 'bot_check');
+    await requireHuman(env, body.turnstile, ip);
 
     const ipHash = (await sha256(`${env.IP_SALT ?? ''}:${ip}`)).slice(0, 32);
     const devHash = await deviceHash(env, dev.id);
@@ -797,7 +804,7 @@ export default {
       if (share) return await sharePage(env, Number(share[1]), url);
       return env.ASSETS.fetch(req);
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      if (e instanceof HttpError) return json({ error: e.message, ...(e.codes ? { codes: e.codes } : {}) }, e.status);
       console.error(e);
       return json({ error: 'server' }, 500);
     }
