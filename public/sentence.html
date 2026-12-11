@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The whole sentence — The Internet Sentence</title>
+<meta name="description" content="Every word the whole world has written, one sentence, page by page. Zoom in to read it.">
+<meta property="og:title" content="The whole sentence — The Internet Sentence">
+<meta property="og:description" content="Every word the whole world has written. Zoom in to read it.">
+<meta property="og:image" content="/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;700&family=Noto+Sans+SC:wght@400;700&family=Noto+Sans:wght@400;700&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Bengali:wght@400;700&family=Noto+Sans+Thai:wght@400;700&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('theme');t={light:'paper',dark:'night'}[t]||t;if(!/^(night|paper|ocean|desert|rose|forest)$/.test(t||''))t=matchMedia('(prefers-color-scheme: light)').matches?'paper':'night';document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="/themes.css">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font-family:'Twemoji Country Flags','Space Grotesk','Noto Sans','IBM Plex Sans Arabic','Noto Sans SC','Noto Sans JP','Noto Sans KR','Noto Sans Devanagari','Noto Sans Bengali','Noto Sans Thai',system-ui,sans-serif;display:flex;flex-direction:column}
+button,input,select{font-family:inherit;font-size:15px}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.mono{font-family:'Space Mono',monospace}
+/* top bar: one scrolling row of tools */
+.bar{display:flex;align-items:center;gap:10px;padding:10px max(14px,env(safe-area-inset-left)) 10px max(14px,env(safe-area-inset-right));border-bottom:3px solid var(--ink);background:var(--bg);overflow-x:auto;scrollbar-width:none;flex:none;z-index:5}
+.bar::-webkit-scrollbar{display:none}
+.home{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:700;white-space:nowrap}
+.home .logo{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:var(--gold);color:#16140F;border:3px solid var(--ink);font-weight:700;font-size:18px;flex:none}
+.ttl{display:flex;flex-direction:column;line-height:1.15;white-space:nowrap;margin-inline-end:6px}
+.ttl strong{font-size:17px}.ttl span{font-size:12px;color:var(--muted)}
+.sep{flex:1 1 0;min-width:6px}
+.tool{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 12px;border:2px solid var(--ink);background:var(--panel);color:var(--ink);font-weight:700;white-space:nowrap;cursor:pointer;flex:none}
+.tool:hover{background:var(--gold);color:#16140F}
+.tool[aria-pressed=true]{background:var(--gold);color:#16140F}
+.tool img{width:22px;height:22px}
+.go{display:inline-flex;align-items:center;flex:none}
+.go label{font-size:13px;font-weight:700;margin-inline-end:6px;white-space:nowrap}
+.go input{width:104px;min-height:42px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+.go button{min-height:42px;border:2px solid var(--ink);border-inline-start:0;background:var(--ink);color:var(--bg);font-weight:700;padding:0 12px;cursor:pointer}
+select.tool{padding-inline-end:28px}
+/* the stage */
+main{position:relative;flex:1;min-height:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+main.drag{cursor:grabbing}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.zoom{position:absolute;inset-inline-start:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+.zoom button{width:46px;height:46px;border:3px solid var(--ink);background:var(--panel);color:var(--ink);font-size:24px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.zoom button:hover{background:var(--gold);color:#16140F}
+#mini{position:absolute;inset-inline-end:14px;bottom:max(14px,env(safe-area-inset-bottom));border:3px solid var(--ink);background:var(--panel);cursor:pointer;box-shadow:6px 6px 0 var(--gold)}
+#hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);border:2px solid var(--ink);padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap;transition:opacity .6s;pointer-events:none}
+#hint.gone{opacity:0}
+#note{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);background:var(--red);color:#fff;padding:10px 18px;font-weight:700;border:3px solid var(--ink);pointer-events:none}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--muted)}
+/* the writer card, as on the home page */
+#wtip{position:fixed;z-index:70;pointer-events:none;display:flex;align-items:center;gap:12px;min-width:190px;max-width:min(300px,calc(100vw - 16px));padding:12px 16px;background:var(--panel);color:var(--ink);border:3px solid var(--gold);box-shadow:6px 6px 0 var(--ink);font-size:15px;line-height:1.35}
+#wtip::after{content:"";position:absolute;left:calc(var(--ax,50%) - 9px);top:100%;border:9px solid transparent;border-top-color:var(--gold)}
+#wtip.below::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold)}
+#wtip .tfl{font-size:34px;line-height:1}
+#wtip .th{display:block;font-weight:700;font-size:18px;overflow-wrap:anywhere}
+#wtip .th.anon{color:var(--muted);font-weight:500}
+#wtip .tc{color:var(--muted)}#wtip .tn{font-size:13px;color:var(--dim);margin-top:2px}
+#wtip .tms{font:700 12px 'Space Mono',monospace;color:var(--gold-t);margin-bottom:2px}
+#wtip .tcr{position:absolute;top:-26px;inset-inline-end:-14px;transform:rotate(14deg)}
+#wtip[hidden]{display:none}
+@media (max-width:640px){.ttl span{display:none}.go label{display:none}.tool .lbl{display:none}.tool{padding:0 10px}#hint{top:10px;font-size:12px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="tools">
+  <a class="home" href="/" id="homeLink"><span class="logo" aria-hidden="true">Aa</span><span id="homeL"></span></a>
+  <div class="ttl"><strong id="pageTitle"></strong><span id="count" dir="ltr"></span></div>
+  <span class="sep"></span>
+  <form class="go" id="goForm"><label for="goN" id="goL"></label><input id="goN" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="1,000"><button id="goB" type="submit"></button></form>
+  <button class="tool" id="mineB" type="button" hidden><img src="/icons/pen.webp" alt=""><span class="lbl" id="mineL"></span></button>
+  <select class="tool" id="msSel" aria-label="milestones"></select>
+  <select class="tool" id="ccSel" aria-label="country"></select>
+  <button class="tool" id="liveB" type="button" aria-pressed="false"><img src="/icons/sparkles.webp" alt=""><span class="lbl" id="liveL"></span></button>
+  <button class="tool" id="readB" type="button" aria-pressed="false"><img src="/icons/music.webp" alt=""><span class="lbl" id="readL"></span></button>
+  <button class="tool" id="posterB" type="button"><img src="/icons/memo.webp" alt=""><span class="lbl" id="posterL"></span></button>
+</nav>
+<main id="stage">
+  <canvas id="cv" role="img"></canvas>
+  <div id="loading"></div>
+  <div class="zoom"><button id="zin" type="button">+</button><button id="zout" type="button">−</button><button id="fit" type="button">⤢</button></div>
+  <canvas id="mini"></canvas>
+  <div id="hint"></div>
+  <div id="note" hidden></div>
+</main>
+<script type="module" src="/sentence.js"></script>
+</body>
+</html>

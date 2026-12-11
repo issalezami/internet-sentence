@@ -96,3 +96,12 @@ still be hidden with `POST /api/admin/hide`.
 
 `GET /api/search?q=` finds words or names by prefix, one word by `#number`, or (with `cc=XX`) a country's newest
 words, each with the two words before and after. Needs the indexes in `worker/migrations/0004_search.sql`.
+
+## The whole sentence (`/sentence`)
+
+Every word, drawn on a canvas as the pages of a book (500 words a page) that you zoom and drag like a map.
+From far away a page is drawn as lines with the gold words lit up (`GET /api/overview`); a page's real words are
+fetched only when you zoom close to it (`GET /api/chunk/:p`). Full pages never change, so they're kept in KV for
+good (cleared when a word on them is hidden) and in the browser for 5 minutes; the last page grows live.
+`/sentence#1234` flies to word 1234 — share links (`/w/1234`) now land there. Also: a mini-map, milestone pins,
+"my word", follow-live, light up one country, read mode with the site's music, and a poster of the whole sentence.

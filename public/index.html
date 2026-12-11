@@ -64,17 +64,12 @@ h1 span{display:inline-block;margin-top:10px;background:var(--gold);color:var(--
 .w.ms{background:linear-gradient(90deg,#FFC93C,#FF7A7A,#5AA9FF,#3FD49A,#FFC93C);box-shadow:0 0 0 3px var(--ink),0 0 18px rgba(255,201,60,.55);background-size:300% 100%;color:#16140F;padding:0 8px;font-weight:700;animation:msShine 5s linear infinite;cursor:help}
 .w.ms::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:4px;background:url(/icons/trophy.webp) center/contain no-repeat;vertical-align:-.05em}
 @keyframes msShine{to{background-position:300% 0}}
-/* ── search ── */
-.search{display:flex;flex-direction:column;gap:12px}
-.search label{font-weight:700}
-.search input{min-height:56px;padding:0 16px 0 48px;border:3px solid var(--ink);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='%23999' stroke-width='3'%3E%3Ccircle cx='9' cy='9' r='7'/%3E%3Cpath d='m14 14 6 6'/%3E%3C/svg%3E") 16px center no-repeat;color:var(--ink);font-size:18px;width:100%}
-[dir=rtl] .search input{padding:0 48px 0 16px;background-position:calc(100% - 16px) center}
-.sres{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
-.sres .r{border:2px solid var(--line);padding:10px 14px;display:flex;flex-direction:column;gap:4px;background:var(--panel)}
-.sres .ctx{font-size:19px;line-height:1.5;overflow-wrap:anywhere}.sres .ctx .dim{color:var(--dim);font-weight:500}
-.sres .ctx b{padding:0 4px;border-bottom:3px solid var(--gold)}.sres .ctx b.t10{background:var(--gold);color:var(--on);border:0}.sres .ctx b.t5{font-size:1.15em}
-.sres .meta{font-size:13px;color:var(--muted)}
-.snone{color:var(--muted);margin:0}
+/* ── links to the whole sentence ── */
+.allLink{color:var(--gold-t);text-decoration:none;font-weight:700}.allLink:hover{text-decoration:underline}
+.allBtn{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px;min-height:56px;padding:0 22px;border:3px solid var(--bg);background:var(--gold);color:#16140F;font-weight:700;font-size:18px;text-decoration:none;box-shadow:6px 6px 0 var(--red);font-family:'Space Grotesk',system-ui,sans-serif}
+.allBtn:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--red)}.allBtn img{width:34px;height:34px}
+.mineLink{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:3px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:700;margin-bottom:14px}
+.mineLink:hover{background:var(--gold);color:#16140F}
 /* ── share image ── */
 .simg{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
 .simg img{width:150px;height:auto;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--gold)}
@@ -252,18 +247,13 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
 
     <section class="sentence reveal" dir="ltr" id="sentenceBox">
       <span class="bob peek" aria-hidden="true"><img class="i3d" src="/icons/pen.webp" width="160" height="160" alt=""></span>
-      <div class="meta mono"><span id="earlier"></span><span data-t="hover"></span></div>
+      <div class="meta mono"><a id="earlier" class="allLink" href="/sentence"></a><span data-t="hover"></span></div>
       <p><span id="words"></span><span class="preview" id="preview"></span><span class="caret" aria-hidden="true"></span></p>
       <div class="toast mono" id="toast" aria-live="polite" hidden></div>
       <div id="confetti" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;overflow:hidden"></div>
+      <a class="allBtn" id="allBtn" href="/sentence"><img src="/icons/map.webp" width="40" height="40" alt=""><span id="allBtnLabel"></span></a>
     </section>
 
-
-    <section class="search card reveal" id="searchBox" role="search">
-      <label for="q" id="searchTitle"></label>
-      <input id="q" type="search" dir="auto" maxlength="40" autocomplete="off" spellcheck="false">
-      <div class="sres" id="sres" aria-live="polite"></div>
-    </section>
 
     <section class="cols">
       <div class="card main-col reveal" id="addCard">
@@ -299,6 +289,7 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
         <div class="pill me new" id="pMine" hidden><span style="font-size:13px;font-weight:700" id="pMineLabel"></span><strong dir="ltr" id="pMineNo"></strong></div>
       </div>
       <p class="msg" dir="auto"><span id="msg"></span> <span dir="ltr" style="color:var(--gold-t)" id="msgUrl"></span></p>
+      <a class="mineLink" id="mineLink" href="/sentence" hidden></a>
       <div class="simg" id="simg" hidden><img id="simgPrev" alt=""><div class="btns"><button type="button" id="simgShare"></button><button type="button" class="alt" id="simgSave"></button></div></div>
       <div class="chips"><span style="font-size:14px;font-weight:700;color:var(--muted);margin-inline-end:4px" data-t="shareOn"></span><span id="chips" class="chips"></span><button type="button" class="sh" id="copy" style="background:transparent;color:var(--ink)"></button></div>
       <span class="small" data-t="copyHint"></span>

@@ -173,6 +173,65 @@ async function stats(env: Env) {
 }
 
 
+
+// ───────────── the whole sentence: pages of 500 words ─────────────
+// /sentence draws the sentence as pages of a book and loads a page only when it is on screen.
+// A full page never changes again (words are final), so it is kept in KV for good and in memory
+// for 5 minutes; hiding a word clears its page. Only the last, still-growing page is read from D1.
+const PAGE = 500;
+const MILESTONES = [1, 1000, 10000, 100000, 1000000];
+const chunkMemo = new Map<number, { at: number; words: unknown[] }>();
+async function sentenceChunk(env: Env, p: number) {
+  const newest = (await newestWords(env)).at(-1)?.number ?? 0;
+  const first = p * PAGE + 1, last = first + PAGE - 1;
+  if (first > newest) return { p, full: false, words: [] as unknown[] };
+  const full = last < newest;
+  const m = chunkMemo.get(p);
+  if (m && Date.now() - m.at < (full ? 300_000 : 2_000)) return { p, full, words: m.words };
+  let words: unknown[] | null = null;
+  if (full) { try { words = await env.CACHE.get<unknown[]>(`chunk:${p}`, 'json'); } catch { /* KV read limit: fall back to D1 */ } }
+  if (!words) {
+    words = (await env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND number BETWEEN ?1 AND ?2 ORDER BY number`).bind(first, last).all()).results;
+    if (full) { try { await env.CACHE.put(`chunk:${p}`, JSON.stringify(words)); } catch { /* KV write limit: memory still helps */ } }
+  }
+  if (chunkMemo.size > 300) chunkMemo.clear();
+  chunkMemo.set(p, { at: Date.now(), words });
+  return { p, full, words };
+}
+async function forgetChunk(env: Env, number: number) {
+  const p = Math.floor((number - 1) / PAGE);
+  chunkMemo.delete(p);
+  try { await env.CACHE.delete(`chunk:${p}`); } catch (e) { console.warn('chunk cache not cleared', e); }
+}
+
+// Where the gold words, the milestone words and (optionally) one country's words are, by number,
+// so the zoomed-out view can light them up without loading every page. Memoised 15 s per instance.
+const overviewMemo = new Map<string, { at: number; body: unknown }>();
+async function overview(env: Env, cc: string) {
+  const key = REGIONS.has(cc) ? cc : '-';
+  const m = overviewMemo.get(key);
+  if (m && Date.now() - m.at < 15_000) return m.body;
+  const num = (r: D1Result) => (r.results as { number: number }[]).map((x) => x.number);
+  const q = [
+    env.DB.prepare(`SELECT number FROM words WHERE hidden = 0 AND tier = 10 ORDER BY number LIMIT 50000`),
+    env.DB.prepare(`SELECT number FROM words WHERE hidden = 0 AND number IN (${MILESTONES.join(',')}) ORDER BY number`),
+  ];
+  if (key !== '-') q.push(env.DB.prepare(`SELECT number FROM words WHERE hidden = 0 AND country = ?1 ORDER BY number LIMIT 50000`).bind(key));
+  const [r, st] = await Promise.all([env.DB.batch(q), stats(env) as Promise<{ total_words?: number; countries?: number }>]);
+  const body = {
+    page: PAGE,
+    last: (await newestWords(env)).at(-1)?.number ?? 0,
+    total: st.total_words ?? 0,
+    countries: st.countries ?? 0,
+    gold: num(r[0]),
+    ms: num(r[1]),
+    ...(key !== '-' ? { cc: key, mine: num(r[2]) } : {}),
+  };
+  if (overviewMemo.size > 300) overviewMemo.clear();
+  overviewMemo.set(key, { at: Date.now(), body });
+  return body;
+}
+
 // ───────────── search ─────────────
 // Prefix search on words and names (indexes in migration 0004), a country's newest words, or one word by
 // number. Each result comes with the two words before and after it. Results are memoised for 30 s per
@@ -356,6 +415,15 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 
   if (method === 'GET' && path === '/stats') return json(await stats(env));
 
+  const ch = path.match(/^\/chunk\/(\d{1,6})$/);
+  if (method === 'GET' && ch) {
+    const body = await sentenceChunk(env, Number(ch[1]));
+    // A full page can be kept by the browser for 5 minutes; the growing last page never.
+    return json(body, 200, body.full ? { 'cache-control': 'public, max-age=300' } : {});
+  }
+  if (method === 'GET' && path === '/overview') {
+    return json(await overview(env, (url.searchParams.get('cc') ?? '').toUpperCase()));
+  }
   if (method === 'GET' && path === '/search') {
     return json(await search(env, url.searchParams.get('q') ?? '', (url.searchParams.get('cc') ?? '').toUpperCase()));
   }
@@ -431,6 +499,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (!Number.isInteger(body.number)) throw new HttpError(400, 'bad_request');
     await env.DB.prepare(`UPDATE words SET hidden = ?2 WHERE number = ?1`).bind(body.number, body.hidden === false ? 0 : 1).run();
     await refreshCaches(env);
+    await forgetChunk(env, body.number as number);
+    overviewMemo.clear();
     return json({ ok: true });
   }
 
@@ -440,7 +510,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 /** /w/123 — the link people share. Social apps read these tags to build the preview card. */
 async function sharePage(env: Env, n: number, url: URL): Promise<Response> {
   const w = await env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE number = ?1 AND hidden = 0`).bind(n).first<{ number: number; word: string }>();
-  if (!w) return Response.redirect(new URL('/', url).toString(), 302);
+  if (!w) return Response.redirect(new URL('/sentence', url).toString(), 302);
   const site = env.SITE_URL || url.origin;
   const title = escapeHtml(`Word #${w.number.toLocaleString('en-US')}: “${w.word}” — The Internet Sentence`);
   const desc = 'The whole world is writing one sentence. Add your word — it’s free.';
@@ -449,8 +519,8 @@ async function sharePage(env: Env, n: number, url: URL): Promise<Response> {
 <meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}">
 <meta property="og:image" content="${site}/og.png"><meta property="og:url" content="${site}/w/${w.number}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:image" content="${site}/og.png">
-<meta http-equiv="refresh" content="0; url=/?w=${w.number}"></head><body style="background:#16140F;color:#F1EADB;font-family:system-ui">
-<p><a href="/?w=${w.number}" style="color:#F2C14E">${title}</a></p></body></html>`;
+<meta http-equiv="refresh" content="0; url=/sentence#${w.number}"></head><body style="background:#16140F;color:#F1EADB;font-family:system-ui">
+<p><a href="/sentence#${w.number}" style="color:#F2C14E">${title}</a></p></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
 }
 
