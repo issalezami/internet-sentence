@@ -1,0 +1,155 @@
+// Admin dashboard. The password is kept only for this browser tab (sessionStorage) and sent with each request.
+const $ = (id) => document.getElementById(id);
+const KEY = 'adminToken';
+const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+const usd = (n) => { const v = Number(n || 0); return '$' + v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); };
+const flag = (cc) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '');
+const country = (() => { try { const d = new Intl.DisplayNames(['ar'], { type: 'region' }); return (cc) => d.of(cc) || cc; } catch { return (cc) => cc; } })();
+
+let token = sessionStorage.getItem(KEY) || '';
+let lastNumber = null, query = '';
+
+async function api(path, opts = {}) {
+  const r = await fetch('/api' + path, { ...opts, headers: { ...(opts.headers || {}), authorization: 'Bearer ' + token, 'content-type': 'application/json' } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(body.error || String(r.status)); e.status = r.status; throw e; }
+  return body;
+}
+
+function showLogin(msg = '') {
+  $('app').hidden = true; $('loginBox').hidden = false;
+  $('loginErr').textContent = msg; $('pw').value = ''; $('pw').focus();
+}
+function loginMessage(e) {
+  if (e.status === 429) return 'محاولات خاطئة كثيرة. انتظر 15 دقيقة ثم حاول.';
+  if (e.message === 'admin_not_configured') return 'لم تُضبط كلمة مرور قوية بعد: ضع ADMIN_TOKEN (12 حرفاً على الأقل) في Cloudflare.';
+  if (e.status === 401) return 'كلمة المرور غير صحيحة.';
+  return 'تعذّر الاتصال. حاول مرة أخرى.';
+}
+
+$('loginForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  token = $('pw').value.trim();
+  try { await load(); sessionStorage.setItem(KEY, token); }
+  catch (e) { token = ''; showLogin(loginMessage(e)); }
+};
+$('logout').onclick = () => { sessionStorage.removeItem(KEY); token = ''; showLogin(); };
+$('refresh').onclick = () => load().catch(handle);
+$('searchForm').onsubmit = (ev) => { ev.preventDefault(); query = $('q').value.trim(); loadWords(true).catch(handle); };
+$('more').onclick = () => loadWords(false).catch(handle);
+
+function handle(e) { if (e.status === 401 || e.status === 429) { sessionStorage.removeItem(KEY); showLogin(loginMessage(e)); } else alert('حدث خطأ: ' + e.message); }
+
+async function load() {
+  const s = await api('/admin/summary');
+  $('loginBox').hidden = true; $('app').hidden = false;
+  renderSummary(s);
+  await loadWords(true);
+}
+
+function card(k, v, sub = '', cls = '') {
+  const d = document.createElement('div'); d.className = 'card ' + cls;
+  d.innerHTML = '<div class="k"></div><div class="v"></div><div class="s"></div>';
+  d.children[0].textContent = k; d.children[1].textContent = v; d.children[2].textContent = sub;
+  return d;
+}
+
+function renderSummary(s) {
+  const w = s.words, m = s.money;
+  const pill = $('envPill');
+  pill.textContent = s.paddleEnv === 'production' ? 'الدفع: حقيقي' : 'الدفع: تجريبي';
+  pill.className = 'pill ' + (s.paddleEnv === 'production' ? 'live' : 'test');
+
+  $('wordCards').replaceChildren(
+    card('كلمات في الجملة', fmt(w.visible), `آخر رقم #${fmt(w.last)}`),
+    card('اليوم', fmt(w.today), 'كلمة جديدة (بتوقيت عُمان)'),
+    card('الدول', fmt(w.countries)),
+    card('ذهبية', fmt(w.gold), '$10', 'gold'),
+    card('كبيرة', fmt(w.big), '$5', 'mint'),
+    card('مجانية', fmt(w.free)),
+    card('محذوفة', fmt(w.hidden), 'إخفاء أو استرداد'),
+  );
+  $('moneyCards').replaceChildren(
+    card('إجمالي المبيعات', usd(m.gross), `${fmt(m.orders)} عملية دفع`, 'gold'),
+    card('المُسترد', usd(m.refunded), `${fmt(m.refunds)} استرداد`),
+    card('الصافي قبل الرسوم', usd(m.net)),
+    card('رسوم Paddle (تقديري)', usd(m.fees)),
+    card('المتوقع وصوله لك', usd(m.payout), 'تقديري', 'mint'),
+    card('مبيعات اليوم', usd(m.today)),
+    card('دفع لم يكتمل', fmt(s.abandoned7d), 'آخر 7 أيام'),
+  );
+  chart($('chartWords'), s.days, 'words', fmt, '');
+  chart($('chartUsd'), s.days, 'usd', usd, 'usd');
+
+  const box = $('countries');
+  box.replaceChildren(...(s.countries.length ? s.countries : [{ country: '', n: 0 }]).map((c) => {
+    const d = document.createElement('div');
+    const a = document.createElement('span'); a.textContent = c.country ? `${flag(c.country)} ${country(c.country)}` : 'لا توجد كلمات بعد';
+    const b = document.createElement('span'); b.className = 'ltr'; b.textContent = c.country ? fmt(c.n) : '';
+    d.append(a, b); return d;
+  }));
+}
+
+function chart(el, days, key, f, cls) {
+  const max = Math.max(1, ...days.map((d) => d[key]));
+  el.replaceChildren(...days.map((d) => {
+    const col = document.createElement('div'); col.className = 'col'; col.title = `${d.day}: ${f(d[key])}`;
+    const num = document.createElement('div'); num.className = 'num'; num.textContent = d[key] ? f(d[key]) : '';
+    const bar = document.createElement('div'); bar.className = 'bar ' + cls; bar.style.height = (d[key] / max) * 80 + '%';
+    const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = d.day.slice(8);
+    col.append(num, bar, lbl); return col;
+  }));
+}
+
+async function loadWords(reset) {
+  if (reset) { lastNumber = null; $('rows').replaceChildren(); }
+  const p = new URLSearchParams();
+  if (query) p.set('q', query);
+  if (lastNumber) p.set('before', lastNumber);
+  const { words } = await api('/admin/words?' + p);
+  for (const w of words) $('rows').append(row(w));
+  if (words.length) lastNumber = words.at(-1).number;
+  $('more').hidden = words.length < 50 || /^#?\d+$/.test(query);
+  if (reset && !words.length) {
+    const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 7; td.textContent = 'لا توجد نتائج';
+    tr.append(td); $('rows').append(tr);
+  }
+}
+
+function row(w) {
+  const tr = document.createElement('tr'); if (w.hidden) tr.className = 'off';
+  const cell = (text, cls = '') => { const td = document.createElement('td'); td.className = cls; td.textContent = text; tr.append(td); return td; };
+  cell('#' + fmt(w.number), 'ltr');
+  cell(w.word, 'word');
+  cell(w.handle ? '@' + w.handle : '—', 'hide-sm ltr');
+  cell(`${flag(w.country)} ${w.country}`);
+  const type = cell('', 'hide-sm');
+  const tag = document.createElement('span');
+  tag.className = 'tag ' + (w.tier === 10 ? 'gold' : w.tier === 5 ? 'big' : '');
+  tag.textContent = w.tier === 10 ? 'ذهبية' : w.tier === 5 ? 'كبيرة' : 'مجانية';
+  type.append(tag);
+  if (w.refunded) { const r = document.createElement('span'); r.className = 'tag red'; r.textContent = 'مُستردة'; type.append(' ', r); }
+  cell(new Date(w.created_at).toLocaleString('ar-OM', { timeZone: 'Asia/Muscat', dateStyle: 'short', timeStyle: 'short' }), 'hide-sm');
+  const act = cell('');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = w.hidden ? '' : 'danger';
+  btn.textContent = w.hidden ? 'إرجاع' : 'حذف';
+  if (w.refunded) { btn.disabled = true; btn.title = 'كلمة مُستردة: لا تُرجع'; }
+  btn.onclick = async () => {
+    const hide = !w.hidden;
+    if (hide && !confirm(`حذف الكلمة #${w.number} «${w.word}» من الجملة؟\nيمكنك إرجاعها لاحقاً من هنا.`)) return;
+    btn.disabled = true;
+    try {
+      await api('/admin/hide', { method: 'POST', body: JSON.stringify({ number: w.number, hidden: hide }) });
+      w.hidden = hide ? 1 : 0;
+      tr.replaceWith(row(w));
+      api('/admin/summary').then(renderSummary).catch(() => {});
+    } catch (e) { btn.disabled = false; handle(e); }
+  };
+  act.append(btn);
+  return tr;
+}
+
+if (token) load().catch((e) => { token = ''; sessionStorage.removeItem(KEY); showLogin(e.status === 401 ? '' : loginMessage(e)); });
+else showLogin();

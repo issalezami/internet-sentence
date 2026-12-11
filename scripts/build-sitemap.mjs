@@ -28,5 +28,5 @@ ${urls.map((u) => `  <url>
 </urlset>
 `;
 writeFileSync('public/sitemap.xml', xml);
-writeFileSync('public/robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`);
+writeFileSync('public/robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\n\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log(`sitemap: ${urls.length} URLs`);

@@ -484,6 +484,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (event.event_type === 'adjustment.created' || event.event_type === 'adjustment.updated') {
       const adj = event.data as PaddleAdjustment;
       if ((adj.action === 'refund' || adj.action === 'chargeback') && adj.status === 'approved' && adj.transaction_id) {
+        await env.DB.prepare(`UPDATE orders SET refunded_at = ?2 WHERE paddle_txn_id = ?1 AND refunded_at IS NULL`).bind(adj.transaction_id, new Date().toISOString()).run();
         const gone = await env.DB.prepare(`UPDATE words SET hidden = 1 WHERE order_id = (SELECT id FROM orders WHERE paddle_txn_id = ?1) RETURNING number`).bind(adj.transaction_id).first<{ number: number }>();
         await refreshCaches(env);
         if (gone) { await forgetChunk(env, gone.number); overviewMemo.clear(); }
@@ -507,20 +508,103 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ ok: true, number: w?.number });
   }
 
-  // Moderation: hide or restore a word. curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"number":12,"hidden":true}'
-  if (method === 'POST' && path === '/admin/hide') {
-    const auth = req.headers.get('authorization') ?? '';
-    if (!env.ADMIN_TOKEN || !safeEqual(auth, `Bearer ${env.ADMIN_TOKEN}`)) throw new HttpError(401, 'unauthorized');
-    const body = (await req.json().catch(() => ({}))) as { number?: number; hidden?: boolean };
-    if (!Number.isInteger(body.number)) throw new HttpError(400, 'bad_request');
-    await env.DB.prepare(`UPDATE words SET hidden = ?2 WHERE number = ?1`).bind(body.number, body.hidden === false ? 0 : 1).run();
-    await refreshCaches(env);
-    await forgetChunk(env, body.number as number);
-    overviewMemo.clear();
-    return json({ ok: true });
+  // ── Admin dashboard (/admin): every call needs the ADMIN_TOKEN password ──
+  if (path.startsWith('/admin/')) {
+    await requireAdmin(env, req);
+    if (method === 'GET' && path === '/admin/summary') return json(await adminSummary(env));
+    if (method === 'GET' && path === '/admin/words') return json(await adminWords(env, url));
+    // Hide (remove from the sentence) or restore a word. Its number is never reused.
+    if (method === 'POST' && path === '/admin/hide') {
+      const body = (await req.json().catch(() => ({}))) as { number?: number; hidden?: boolean };
+      if (!Number.isInteger(body.number)) throw new HttpError(400, 'bad_request');
+      await env.DB.prepare(`UPDATE words SET hidden = ?2 WHERE number = ?1`).bind(body.number, body.hidden === false ? 0 : 1).run();
+      await refreshCaches(env);
+      await forgetChunk(env, body.number as number);
+      overviewMemo.clear();
+      return json({ ok: true });
+    }
   }
 
   throw new HttpError(404, 'not_found');
+}
+
+// ───────── admin ─────────
+const ADMIN_MAX_FAILS = 8;            // wrong passwords allowed per address…
+const ADMIN_LOCK_SECONDS = 15 * 60;   // …in this window, then that address is locked out
+async function requireAdmin(env: Env, req: Request) {
+  const ip = req.headers.get('cf-connecting-ip') ?? 'local';
+  const key = `adminfail:${(await sha256(`${env.IP_SALT ?? ''}:admin:${ip}`)).slice(0, 32)}`;
+  let fails = 0;
+  try { fails = Number(await env.CACHE.get(key)) || 0; } catch { /* KV unavailable: still check the password */ }
+  if (fails >= ADMIN_MAX_FAILS) throw new HttpError(429, 'locked');
+  const token = env.ADMIN_TOKEN ?? '';
+  // A short password is treated as not set: the dashboard stays closed until a strong one is configured.
+  if (token.length < 12 || !safeEqual(req.headers.get('authorization') ?? '', `Bearer ${token}`)) {
+    try { await env.CACHE.put(key, String(fails + 1), { expirationTtl: ADMIN_LOCK_SECONDS }); } catch { /* ignore */ }
+    throw new HttpError(401, token.length < 12 ? 'admin_not_configured' : 'unauthorized');
+  }
+}
+
+/** Start of "today" in Oman (UTC+4), as an ISO timestamp comparable with created_at. */
+function omanDayStart(daysAgo = 0) {
+  const d = new Date(Date.now() + 4 * 3600_000);
+  d.setUTCHours(0, 0, 0, 0);
+  return new Date(d.getTime() - 4 * 3600_000 - daysAgo * 86400_000).toISOString();
+}
+
+async function adminSummary(env: Env) {
+  const today = omanDayStart(), from = omanDayStart(13);
+  // Paid = completed with a Paddle transaction. A word's tier is also its list price in USD (5 or 10).
+  const PAID = `status = 'completed' AND paddle_txn_id IS NOT NULL`;
+  const [w, m, days, sales, countries, pending] = await env.DB.batch([
+    env.DB.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(hidden = 0), 0) AS visible, COALESCE(SUM(hidden = 1), 0) AS hidden,
+      COALESCE(SUM(hidden = 0 AND tier = 0), 0) AS free, COALESCE(SUM(hidden = 0 AND tier = 5), 0) AS big, COALESCE(SUM(hidden = 0 AND tier = 10), 0) AS gold,
+      COUNT(DISTINCT CASE WHEN hidden = 0 THEN country END) AS countries, COALESCE(SUM(created_at >= ?1), 0) AS today,
+      MAX(number) AS last FROM words`).bind(today),
+    env.DB.prepare(`SELECT COUNT(*) AS orders, COALESCE(SUM(tier), 0) AS gross,
+      COALESCE(SUM(refunded_at IS NOT NULL), 0) AS refunds, COALESCE(SUM(CASE WHEN refunded_at IS NOT NULL THEN tier ELSE 0 END), 0) AS refunded,
+      COALESCE(SUM(refunded_at IS NULL AND tier = 5), 0) AS big, COALESCE(SUM(refunded_at IS NULL AND tier = 10), 0) AS gold,
+      COALESCE(SUM(CASE WHEN completed_at >= ?1 AND refunded_at IS NULL THEN tier ELSE 0 END), 0) AS today
+      FROM orders WHERE ${PAID}`).bind(today),
+    env.DB.prepare(`SELECT substr(datetime(created_at, '+4 hours'), 1, 10) AS day, COUNT(*) AS words FROM words WHERE created_at >= ?1 GROUP BY day`).bind(from),
+    env.DB.prepare(`SELECT substr(datetime(completed_at, '+4 hours'), 1, 10) AS day, COALESCE(SUM(tier), 0) AS usd FROM orders
+      WHERE ${PAID} AND refunded_at IS NULL AND completed_at >= ?1 GROUP BY day`).bind(from),
+    env.DB.prepare(`SELECT country, COUNT(*) AS n FROM words WHERE hidden = 0 GROUP BY country ORDER BY n DESC LIMIT 10`),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM orders WHERE status = 'created' AND created_at >= ?1`).bind(omanDayStart(6)),
+  ]);
+  const money = m.results[0] as Record<string, number>;
+  const net = money.gross - money.refunded;
+  // Paddle keeps about 10% on small orders (its rate for orders under $10, and 5% + 50¢ on a $10 order).
+  const fees = money.big * 0.5 + money.gold * 1.0;
+  const byDay = new Map<string, { words: number; usd: number }>();
+  for (let i = 13; i >= 0; i--) byDay.set(new Date(Date.parse(omanDayStart(i)) + 4 * 3600_000).toISOString().slice(0, 10), { words: 0, usd: 0 });   // Oman dates
+  for (const r of days.results as { day: string; words: number }[]) if (byDay.has(r.day)) byDay.get(r.day)!.words = r.words;
+  for (const r of sales.results as { day: string; usd: number }[]) if (byDay.has(r.day)) byDay.get(r.day)!.usd = r.usd;
+  return {
+    words: w.results[0],
+    money: { ...money, net, fees, payout: Math.max(0, net - fees) },
+    days: [...byDay].map(([day, v]) => ({ day, ...v })),
+    countries: countries.results,
+    abandoned7d: (pending.results[0] as { n: number }).n,
+    paddleEnv: env.PADDLE_ENV === 'production' ? 'production' : 'sandbox',
+  };
+}
+
+/** Newest words first, 50 at a time. q: "#123" (number), "@name" (username) or text inside a word. */
+async function adminWords(env: Env, url: URL) {
+  const q = (url.searchParams.get('q') ?? '').trim().slice(0, 60);
+  const before = Number(url.searchParams.get('before')) || 2 ** 31;
+  let where = 'w.number < ?1', arg: string | number | null = null;
+  if (/^#?\d+$/.test(q)) return { words: (await env.DB.prepare(`SELECT w.number, w.word, w.tier, w.handle, w.country, w.hidden, w.created_at,
+      o.refunded_at IS NOT NULL AS refunded, o.paddle_txn_id IS NOT NULL AS paid
+    FROM words AS w LEFT JOIN orders AS o ON o.id = w.order_id WHERE w.number = ?1`).bind(Number(q.replace('#', ''))).all()).results };
+  else if (q.startsWith('@')) { where += ` AND lower(w.handle) LIKE ?2`; arg = `%${q.slice(1).toLowerCase()}%`; }
+  else if (q) { where += ` AND lower(w.word) LIKE ?2`; arg = `%${q.toLowerCase()}%`; }
+  const stmt = env.DB.prepare(`SELECT w.number, w.word, w.tier, w.handle, w.country, w.hidden, w.created_at,
+      o.refunded_at IS NOT NULL AS refunded, o.paddle_txn_id IS NOT NULL AS paid
+    FROM words AS w LEFT JOIN orders AS o ON o.id = w.order_id WHERE ${where} ORDER BY w.number DESC LIMIT 50`);
+  const rows = await (arg === null ? stmt.bind(before) : stmt.bind(before, arg)).all();
+  return { words: rows.results };
 }
 
 /** /w/123 — the link people share. Social apps read these tags to build the preview card. */

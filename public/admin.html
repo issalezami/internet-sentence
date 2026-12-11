@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>لوحة الإدارة — جملة الإنترنت</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#16140f;--panel:#201d17;--line:#3a352b;--ink:#f4ecd8;--muted:#a89f8a;--gold:#f2c14e;--mint:#9dd9c0;--red:#ff8a7a;--blue:#9ab8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:18px 14px 60px}
+h1{font-size:20px;margin:0}
+h2{font-size:16px;margin:26px 0 10px;color:var(--muted);font-weight:600}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pill{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.pill.live{color:#0d0c09;background:var(--mint);border-color:var(--mint)}
+.pill.test{color:#0d0c09;background:var(--gold);border-color:var(--gold)}
+button,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--gold);color:#16140f;border-color:var(--gold);font-weight:700}
+button.danger{border-color:#6b3a33;color:var(--red)}
+button:disabled{opacity:.5;cursor:default}
+input{background:#0f0e0a;border:1px solid var(--line);border-radius:8px;padding:9px 12px;width:100%}
+.login{max-width:360px;margin:12vh auto 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
+.login p{color:var(--muted);margin:6px 0 16px;font-size:14px}
+.login button{width:100%;margin-top:12px}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card .k{color:var(--muted);font-size:13px}
+.card .v{font-size:26px;font-weight:700;direction:ltr;text-align:right}
+.card .s{color:var(--muted);font-size:12px}
+.card.gold{border-color:#6e5a26}.card.gold .v{color:var(--gold)}
+.card.mint .v{color:var(--mint)}
+.note{color:var(--muted);font-size:12px;margin-top:8px}
+.chart{display:flex;align-items:flex-end;gap:4px;height:130px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 10px 26px;direction:ltr;position:relative}
+.chart .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
+.chart .bar{width:70%;background:var(--blue);border-radius:3px 3px 0 0;min-height:1px}
+.chart .bar.usd{background:var(--gold)}
+.chart .lbl{position:absolute;bottom:-20px;font-size:10px;color:var(--muted)}
+.chart .num{font-size:10px;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.two{grid-template-columns:1fr}}
+.countries{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+.countries div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)}
+.countries div:last-child{border-bottom:0}
+.search{display:flex;gap:8px;margin-bottom:10px}
+.search input{flex:1}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.word{font-weight:700;unicode-bidi:plaintext;max-width:260px;overflow-wrap:anywhere}
+tr.off td{opacity:.45}
+tr.off td:last-child{opacity:1}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.tag.gold{color:var(--gold);border-color:#6e5a26}.tag.big{color:var(--mint);border-color:#35594a}.tag.red{color:var(--red);border-color:#6b3a33}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.more{display:block;margin:12px auto 0}
+.hide-sm{}
+@media (max-width:640px){.hide-sm{display:none}td,th{padding:7px 6px}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <section id="loginBox" class="login">
+    <h1>لوحة الإدارة</h1>
+    <p>هذه الصفحة لك وحدك. اكتب كلمة المرور (ADMIN_TOKEN).</p>
+    <form id="loginForm">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور" required>
+      <button class="primary" type="submit">دخول</button>
+    </form>
+    <div id="loginErr" class="err" role="alert"></div>
+  </section>
+
+  <section id="app" hidden>
+    <div class="top">
+      <h1>جملة الإنترنت — لوحة الإدارة</h1>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span id="envPill" class="pill"></span>
+        <button id="refresh" type="button">تحديث</button>
+        <button id="logout" type="button">خروج</button>
+      </div>
+    </div>
+
+    <h2>الكلمات</h2>
+    <div class="grid" id="wordCards"></div>
+
+    <h2>المال (بالدولار)</h2>
+    <div class="grid" id="moneyCards"></div>
+    <p class="note">الأرقام حسب السعر المعلن ($5 و$10). رسوم Paddle تقديرية (حوالي 10% على هذه المبالغ الصغيرة). المرجع النهائي للمبالغ والتحويلات هو لوحة Paddle.</p>
+
+    <div class="two">
+      <div>
+        <h2>الكلمات آخر 14 يوماً</h2>
+        <div class="chart" id="chartWords"></div>
+      </div>
+      <div>
+        <h2>المبيعات آخر 14 يوماً ($)</h2>
+        <div class="chart" id="chartUsd"></div>
+      </div>
+    </div>
+
+    <h2>أكثر الدول مشاركة</h2>
+    <div class="countries" id="countries"></div>
+
+    <h2>الكلمات — بحث وحذف</h2>
+    <form class="search" id="searchForm">
+      <input id="q" type="search" placeholder="كلمة، أو ‎#رقم، أو ‎@اسم">
+      <button type="submit">بحث</button>
+    </form>
+    <table>
+      <thead><tr><th>#</th><th>الكلمة</th><th class="hide-sm">الاسم</th><th>الدولة</th><th class="hide-sm">النوع</th><th class="hide-sm">الوقت</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <button id="more" class="more" type="button" hidden>المزيد</button>
+  </section>
+</main>
+<script src="/admin.js" defer></script>
+</body>
+</html>
