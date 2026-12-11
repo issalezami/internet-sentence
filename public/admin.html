@@ -61,6 +61,20 @@ tr.off td:last-child{opacity:1}
 .more{display:block;margin:12px auto 0}
 .hide-sm{}
 @media (max-width:640px){.hide-sm{display:none}td,th{padding:7px 6px}}
+.pform{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.pform label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+@media (max-width:640px){.pform{grid-template-columns:1fr}}
+.links{background:#0f0e0a;border:1px dashed var(--gold);border-radius:12px;padding:12px 14px;margin-top:10px}
+.link{display:flex;gap:8px;align-items:center;margin:6px 0}
+.link code{flex:1;direction:ltr;text-align:left;font-size:13px;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.link .lab{font-size:13px;color:var(--muted);min-width:96px}
+.partner{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}
+.partner .head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.partner .nums{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin:6px 0}
+.partner .nums b{color:var(--ink);font-size:16px}
+.inv{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--line);padding:7px 0;font-size:13px;flex-wrap:wrap}
+.inv code{direction:ltr}
+.small{padding:5px 10px;font-size:13px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -106,6 +120,16 @@ tr.off td:last-child{opacity:1}
 
     <h2>أكثر الدول مشاركة</h2>
     <div class="countries" id="countries"></div>
+
+    <h2>المشاهير وروابط الهدايا</h2>
+    <form class="pform" id="partnerForm">
+      <label>الاسم<input id="pName" required maxlength="60" placeholder="مثلاً: أحمد العمري"></label>
+      <label>المعرّف في الرابط (حروف إنجليزية صغيرة وأرقام)<input id="pSlug" required pattern="[a-z0-9_\-]{2,32}" maxlength="32" placeholder="ahmed" dir="ltr"></label>
+      <button class="primary" type="submit">إنشاء</button>
+    </form>
+    <div id="pErr" class="err" role="alert"></div>
+    <div id="newLinks" class="links" hidden></div>
+    <div id="partners"></div>
 
     <h2>الكلمات — بحث وحذف</h2>
     <form class="search" id="searchForm">

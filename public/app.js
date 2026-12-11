@@ -1,6 +1,6 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
 import { audio, unlockAudio, startMusic, stopMusic, blip, fanfare, sparkle } from './music.js';
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T, GIFT_KEYS, GIFT_T } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -51,6 +51,8 @@ function setLang(lang) {
   SENT_KEYS.forEach((k, i) => (t[k] = sent[i] ?? SENT_T.en[i]));
   const seat = SEAT_T[S.lang] || SEAT_T.en;
   SEAT_KEYS.forEach((k, i) => (t[k] = seat[i] ?? SEAT_T.en[i]));
+  const gift = GIFT_T[S.lang] || GIFT_T.en;
+  GIFT_KEYS.forEach((k, i) => (t[k] = gift[i] ?? GIFT_T.en[i]));
   // Keep "#1,003" in one piece inside right-to-left sentences (otherwise it shows as "1,003#").
   for (const k of ['goalNext', 'msYou', 'imgLine', 'msWaiting', 'msTake', 'msBecomes']) t[k] = t[k].replace(/#\{([nm])\}/g, '\u2066#{$1}\u2069');
   $('handleLabel').textContent = t.nameLabel;
@@ -380,6 +382,7 @@ const TIER_ICON = { 0: 'dove', 5: 'gem', 10: 'crown' };
 const TIER_LIST = [0, 5, 10];
 function renderTiers() {
   const t = S.t;
+  if (S.invite) return renderGift();
   if (S.freeUsed && S.tier === 0) S.tier = 5;
   $('tiers').innerHTML = TIER_LIST.map((p, i) => {
     const off = p === 0 && S.freeUsed;
@@ -393,6 +396,74 @@ function renderTiers() {
   if (S.tier === 0) loadTurnstile();
   renderPreview();
 }
+/** Gift link mode: no prices, one gold word for free (still behind the bot check). */
+function renderGift() {
+  const t = S.t;
+  S.tier = 10;
+  const until = new Date(S.invite.expiresAt).toLocaleDateString(S.lang, { day: 'numeric', month: 'long' });
+  $('tiers').innerHTML = `<div class="gift"><img class="ico i3d" src="/icons/crown.webp" width="160" height="160" alt=""><div><strong>${esc(t.giftTitle)}</strong><span>${esc(t.giftSub.replace('{date}', until))}</span></div></div>`;
+  $('tierNote').textContent = '';
+  $('addBtn').innerHTML = S.busy ? '…' : `<img class="ico i3d" src="/icons/sparkles.webp" width="160" height="160" alt=""><span>${esc(t.giftBtn)}</span>`;
+  $('tsBox').hidden = !S.cfg?.turnstileSiteKey;
+  loadTurnstile();
+  renderPreview();
+}
+function leaveGift(msgKey) {
+  S.invite = null; sessionStorage.removeItem('invite');
+  S.tier = S.freeUsed ? 5 : 0;
+  renderTiers();
+  if (msgKey) showError(msgKey);
+}
+
+// ───────── partner links: /?ref=<slug> (counted) and /?invite=<code> (a gift) ─────────
+const REF_DAYS = 30;
+function currentRef() {
+  try { const r = JSON.parse(store.get('ref') || 'null'); return r && Date.now() - r.at < REF_DAYS * 864e5 ? r.slug : null; } catch { return null; }
+}
+async function readPartnerLinks() {
+  const q = new URLSearchParams(location.search);
+  const ref = (q.get('ref') || '').toLowerCase();
+  if (/^[a-z0-9_-]{1,32}$/.test(ref) && !currentRef()) {          // first partner who brought this browser keeps it
+    store.set('ref', JSON.stringify({ slug: ref, at: Date.now() }));
+    fetch('/api/hit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref }) }).catch(() => {});
+  }
+  const code = q.get('invite') || sessionStorage.getItem('invite');
+  if (q.has('ref') || q.has('invite')) {                            // keep the address clean for sharing
+    q.delete('ref'); q.delete('invite');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+  if (!code) return;
+  try {
+    const r = await fetch('/api/invite/' + encodeURIComponent(code));
+    if (r.ok) { S.invite = { code, expiresAt: (await r.json()).expiresAt }; sessionStorage.setItem('invite', code); }
+    else { sessionStorage.removeItem('invite'); S.giftBad = true; }
+  } catch {}
+}
+
+async function addGiftWord(word, handle) {
+  setBusy(true);
+  const token = await turnstileToken();
+  if (S.cfg?.turnstileSiteKey && !token) { setBusy(false); return showError('botFail'); }
+  try {
+    const res = await fetch('/api/invite/redeem', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: S.invite.code, word, handle, country: S.country, lang: S.lang, turnstile: token }),
+    });
+    const data = await res.json();
+    if (token && window.turnstile) { ts.token = null; window.turnstile.reset(ts.id); }
+    if (!res.ok) {
+      setBusy(false);
+      if (['invite_used', 'invite_expired', 'invite_invalid'].includes(data.error)) return leaveGift('giftBad');
+      const map = { bot_check: 'botFail', word_not_allowed: 'badWord', bad_handle: 'badHandle' };
+      return showError(map[data.error] || 'payError');
+    }
+    store.set('handle', handle || '');
+    S.invite = null; sessionStorage.removeItem('invite');
+    S.tier = S.freeUsed ? 5 : 0;
+    wordLanded({ ...data, tier: 10 });
+  } catch { setBusy(false); showError('payError'); }
+}
+
 $('words').addEventListener('click', (e) => { if (e.target.closest('.seat')) takeSeat(); });
 $('gSeatBtn').addEventListener('click', takeSeat);
 $('tiers').addEventListener('click', (e) => {
@@ -592,6 +663,7 @@ async function addWord() {
   if (!word) return $('word').focus();
   const handle = cleanHandle($('handle').value);
   if (handle === false) { $('handle').focus(); return showError('badHandle'); }
+  if (S.invite) return addGiftWord(word, handle);
   if (S.tier === 0) return addFreeWord(word, handle);
   initPaddle();
   if (!S.paddleReady) return showError('notReady');
@@ -599,7 +671,7 @@ async function addWord() {
   try {
     const res = await fetch('/api/orders', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ word, tier: S.tier, country: S.country, lang: S.lang, handle }),
+      body: JSON.stringify({ word, tier: S.tier, country: S.country, lang: S.lang, handle, ref: currentRef() }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -676,7 +748,7 @@ async function addFreeWord(word, handle) {
   try {
     const res = await fetch('/api/free', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ word, handle, country: S.country, lang: S.lang, turnstile: token }),
+      body: JSON.stringify({ word, handle, country: S.country, lang: S.lang, turnstile: token, ref: currentRef() }),
     });
     const data = await res.json();
     if (token && window.turnstile) { ts.token = null; window.turnstile.reset(ts.id); } // tokens are single-use
@@ -847,7 +919,9 @@ function setupMotion() {
     if (S.cfg.contactEmail) { $('contact').href = 'mailto:' + S.cfg.contactEmail; $('contact').hidden = false; }
     if (!store.get('country') && S.cfg.country && REGIONS.includes(S.cfg.country)) { S.country = S.cfg.country; $('country').value = S.country; }
   } catch {}
+  await readPartnerLinks();
   renderTiers();
+  if (S.giftBad) showError('giftBad');
   await Promise.all([loadSentence(), loadStats(), checkMine()]);
   renderShare();
   schedulePoll();

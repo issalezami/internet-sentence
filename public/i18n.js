@@ -229,3 +229,33 @@ export const SEAT_T = {
   ko: ["#{m}번째 단어가 주인을 기다려요 — 금색만 ($10)", "#{m}번째 단어 차지하기", "당신의 금색 단어가 #{m}번째 단어가 돼요"],
   sw: ["Neno #{m} linamsubiri mwandishi wake — dhahabu pekee ($10)", "Chukua neno #{m}", "Neno lako la dhahabu litakuwa neno #{m}"],
 };
+
+// Gift link (/?invite=CODE): a partner's free gold word. {date} = the last day the link works.
+export const GIFT_KEYS = ['giftTitle', 'giftSub', 'giftBtn', 'giftBad'];
+export const GIFT_T = {
+  en: ["You have a gift: a gold word 🎁", "Write your word and it joins the sentence in gold, free. This link works once, until {date}.", "Add my gold word", "This gift link is not valid, was already used, or has expired."],
+  ar: ["لديك هدية: كلمة ذهبية 🎁", "اكتب كلمتك وستُضاف إلى الجملة ذهبيةً ومجاناً. الرابط صالح مرة واحدة حتى {date}.", "أضف كلمتي الذهبية", "رابط الهدية غير صالح، أو استُخدم من قبل، أو انتهت صلاحيته."],
+  es: ["Tienes un regalo: una palabra dorada 🎁", "Escribe tu palabra y se añadirá dorada a la frase, gratis. Este enlace sirve una vez, hasta el {date}.", "Añadir mi palabra dorada", "Este enlace de regalo no es válido, ya se usó o ha caducado."],
+  fr: ["Un cadeau pour vous : un mot doré 🎁", "Écrivez votre mot : il rejoint la phrase en doré, gratuitement. Ce lien fonctionne une fois, jusqu’au {date}.", "Ajouter mon mot doré", "Ce lien cadeau n’est pas valide, a déjà été utilisé ou a expiré."],
+  pt: ["Você ganhou um presente: uma palavra dourada 🎁", "Escreva sua palavra e ela entra na frase em dourado, de graça. Este link vale uma vez, até {date}.", "Adicionar minha palavra dourada", "Este link de presente não é válido, já foi usado ou expirou."],
+  de: ["Ein Geschenk für dich: ein goldenes Wort 🎁", "Schreib dein Wort – es kommt kostenlos in Gold in den Satz. Der Link gilt einmal, bis {date}.", "Mein goldenes Wort hinzufügen", "Dieser Geschenklink ist ungültig, wurde schon benutzt oder ist abgelaufen."],
+  it: ["Hai un regalo: una parola d’oro 🎁", "Scrivi la tua parola: entrerà nella frase in oro, gratis. Il link vale una volta, fino al {date}.", "Aggiungi la mia parola d’oro", "Questo link regalo non è valido, è già stato usato o è scaduto."],
+  ru: ["У вас подарок: золотое слово 🎁", "Напишите слово — оно бесплатно появится в предложении золотым. Ссылка действует один раз, до {date}.", "Добавить моё золотое слово", "Эта подарочная ссылка недействительна, уже использована или истекла."],
+  uk: ["У вас подарунок: золоте слово 🎁", "Напишіть слово — воно безкоштовно з’явиться в реченні золотим. Посилання діє один раз, до {date}.", "Додати моє золоте слово", "Це подарункове посилання недійсне, вже використане або прострочене."],
+  pl: ["Masz prezent: złote słowo 🎁", "Wpisz swoje słowo, a trafi do zdania w złocie, za darmo. Link działa raz, do {date}.", "Dodaj moje złote słowo", "Ten link z prezentem jest nieprawidłowy, został już użyty lub wygasł."],
+  nl: ["Je hebt een cadeau: een gouden woord 🎁", "Schrijf je woord en het komt gratis in goud in de zin. Deze link werkt één keer, tot {date}.", "Mijn gouden woord toevoegen", "Deze cadeaulink is ongeldig, al gebruikt of verlopen."],
+  tr: ["Bir hediyen var: altın bir kelime 🎁", "Kelimeni yaz, cümleye ücretsiz olarak altın renkte eklensin. Bu bağlantı {date} tarihine kadar bir kez geçerli.", "Altın kelimemi ekle", "Bu hediye bağlantısı geçersiz, daha önce kullanılmış ya da süresi dolmuş."],
+  fa: ["یک هدیه داری: یک کلمهٔ طلایی 🎁", "کلمه‌ات را بنویس تا رایگان و طلایی به جمله اضافه شود. این پیوند فقط یک بار و تا {date} معتبر است.", "افزودن کلمهٔ طلایی من", "این پیوند هدیه نامعتبر است، قبلاً استفاده شده یا منقضی شده است."],
+  ur: ["آپ کے لیے تحفہ: ایک سنہری لفظ 🎁", "اپنا لفظ لکھیں، یہ مفت میں سنہری رنگ میں جملے میں شامل ہو جائے گا۔ یہ لنک {date} تک صرف ایک بار کام کرے گا۔", "میرا سنہری لفظ شامل کریں", "یہ تحفے کا لنک درست نہیں، پہلے استعمال ہو چکا ہے یا اس کی مدت ختم ہو گئی ہے۔"],
+  hi: ["आपके लिए तोहफ़ा: एक सुनहरा शब्द 🎁", "अपना शब्द लिखें, वह मुफ़्त में सुनहरे रंग में वाक्य में जुड़ जाएगा। यह लिंक {date} तक सिर्फ़ एक बार चलेगा।", "मेरा सुनहरा शब्द जोड़ें", "यह तोहफ़ा लिंक मान्य नहीं है, पहले इस्तेमाल हो चुका है या उसकी अवधि ख़त्म हो गई है।"],
+  bn: ["আপনার জন্য উপহার: একটি সোনালি শব্দ 🎁", "আপনার শব্দ লিখুন, এটি বিনামূল্যে সোনালি রঙে বাক্যে যোগ হবে। লিংকটি {date} পর্যন্ত একবারই কাজ করবে।", "আমার সোনালি শব্দ যোগ করুন", "এই উপহার লিংকটি বৈধ নয়, আগেই ব্যবহার হয়েছে বা মেয়াদ শেষ হয়েছে।"],
+  id: ["Kamu dapat hadiah: satu kata emas 🎁", "Tulis katamu dan kata itu masuk ke kalimat dengan warna emas, gratis. Tautan ini berlaku sekali, sampai {date}.", "Tambahkan kata emasku", "Tautan hadiah ini tidak valid, sudah dipakai, atau sudah kedaluwarsa."],
+  ms: ["Anda dapat hadiah: satu perkataan emas 🎁", "Tulis perkataan anda dan ia masuk ke dalam ayat dalam warna emas, percuma. Pautan ini sah sekali sahaja, hingga {date}.", "Tambah perkataan emas saya", "Pautan hadiah ini tidak sah, sudah digunakan atau telah tamat tempoh."],
+  fil: ["May regalo ka: isang gintong salita 🎁", "Isulat ang salita mo at papasok ito sa pangungusap nang kulay ginto, libre. Isang beses lang gumagana ang link na ito, hanggang {date}.", "Idagdag ang gintong salita ko", "Hindi valid ang link na ito, nagamit na, o expired na."],
+  vi: ["Bạn có một món quà: một từ vàng 🎁", "Hãy viết từ của bạn, nó sẽ được thêm vào câu với màu vàng, miễn phí. Liên kết này dùng được một lần, đến {date}.", "Thêm từ vàng của tôi", "Liên kết quà tặng này không hợp lệ, đã được dùng hoặc đã hết hạn."],
+  th: ["คุณได้รับของขวัญ: คำสีทอง 1 คำ 🎁", "เขียนคำของคุณ แล้วคำนั้นจะเข้าไปในประโยคเป็นสีทองฟรี ลิงก์นี้ใช้ได้ครั้งเดียว ถึง {date}", "เพิ่มคำสีทองของฉัน", "ลิงก์ของขวัญนี้ไม่ถูกต้อง ถูกใช้ไปแล้ว หรือหมดอายุแล้ว"],
+  zh: ["你有一份礼物：一个金色词语 🎁", "写下你的词，它会免费以金色加入句子。此链接仅可使用一次，有效期至 {date}。", "添加我的金色词语", "此礼物链接无效、已被使用或已过期。"],
+  ja: ["プレゼントがあります：金色の言葉 🎁", "言葉を書くと、無料で金色のまま文に加わります。このリンクは {date} まで1回だけ使えます。", "金色の言葉を追加", "このギフトリンクは無効か、使用済みか、期限切れです。"],
+  ko: ["선물이 도착했어요: 황금 단어 하나 🎁", "단어를 쓰면 무료로 황금색으로 문장에 추가돼요. 이 링크는 {date}까지 한 번만 쓸 수 있어요.", "내 황금 단어 추가", "이 선물 링크는 유효하지 않거나, 이미 사용됐거나, 만료됐어요."],
+  sw: ["Una zawadi: neno la dhahabu 🎁", "Andika neno lako na litaingia kwenye sentensi kwa rangi ya dhahabu, bure. Kiungo hiki kinafanya kazi mara moja, hadi {date}.", "Ongeza neno langu la dhahabu", "Kiungo hiki cha zawadi si sahihi, kimeshatumika au muda wake umeisha."],
+};

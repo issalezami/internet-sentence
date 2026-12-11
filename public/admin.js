@@ -44,7 +44,7 @@ async function load() {
   const s = await api('/admin/summary');
   $('loginBox').hidden = true; $('app').hidden = false;
   renderSummary(s);
-  await loadWords(true);
+  await Promise.all([loadWords(true), loadPartners()]);
 }
 
 function card(k, v, sub = '', cls = '') {
@@ -68,6 +68,7 @@ function renderSummary(s) {
     card('كبيرة', fmt(w.big), '$5', 'mint'),
     card('مجانية', fmt(w.free)),
     card('محذوفة', fmt(w.hidden), 'إخفاء أو استرداد'),
+    card('ذهبية مهداة', fmt(w.gifted), 'من روابط الهدايا'),
   );
   $('moneyCards').replaceChildren(
     card('إجمالي المبيعات', usd(m.gross), `${fmt(m.orders)} عملية دفع`, 'gold'),
@@ -128,6 +129,7 @@ function row(w) {
   tag.className = 'tag ' + (w.tier === 10 ? 'gold' : w.tier === 5 ? 'big' : '');
   tag.textContent = w.tier === 10 ? 'ذهبية' : w.tier === 5 ? 'كبيرة' : 'مجانية';
   type.append(tag);
+  if (w.gifted) { const g = document.createElement('span'); g.className = 'tag gold'; g.textContent = 'مهداة'; type.append(' ', g); }
   if (w.refunded) { const r = document.createElement('span'); r.className = 'tag red'; r.textContent = 'مُستردة'; type.append(' ', r); }
   cell(new Date(w.created_at).toLocaleString('ar-OM', { timeZone: 'Asia/Muscat', dateStyle: 'short', timeStyle: 'short' }), 'hide-sm');
   const act = cell('');
@@ -153,3 +155,83 @@ function row(w) {
 
 if (token) load().catch((e) => { token = ''; sessionStorage.removeItem(KEY); showLogin(e.status === 401 ? '' : loginMessage(e)); });
 else showLogin();
+
+// ───────── partners (influencers): share link /?ref=slug, gift links /?invite=CODE ─────────
+const SITE = location.origin;
+const giftUrl = (code) => `${SITE}/?invite=${code.slice(0, 5)}-${code.slice(5)}`;
+const refUrl = (slug) => `${SITE}/?ref=${slug}`;
+const day = (iso) => new Date(iso).toLocaleDateString('ar-OM', { timeZone: 'Asia/Muscat', day: 'numeric', month: 'short' });
+
+function linkRow(label, url) {
+  const d = document.createElement('div'); d.className = 'link';
+  const l = document.createElement('span'); l.className = 'lab'; l.textContent = label;
+  const c = document.createElement('code'); c.textContent = url;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'small'; b.textContent = 'نسخ';
+  b.onclick = async () => { try { await navigator.clipboard.writeText(url); b.textContent = 'تم النسخ ✓'; setTimeout(() => (b.textContent = 'نسخ'), 1500); } catch { prompt('انسخ الرابط:', url); } };
+  d.append(l, c, b); return d;
+}
+function showNewLinks(name, slug, invite) {
+  const box = $('newLinks'); box.hidden = false;
+  const h = document.createElement('div'); h.textContent = `روابط ${name}:`; h.style.fontWeight = '700';
+  const n = document.createElement('p'); n.className = 'note';
+  n.textContent = `رابط الهدية يرسل للمشهور فقط، ويعمل مرة واحدة حتى ${day(invite.expiresAt)}. رابط النشر يضعه لمتابعيه، ويُحسب به أثره.`;
+  box.replaceChildren(h, linkRow('رابط الهدية 🎁', giftUrl(invite.code)), linkRow('رابط النشر', refUrl(slug)), n);
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+$('partnerForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  $('pErr').textContent = '';
+  const name = $('pName').value.trim(), slug = $('pSlug').value.trim().toLowerCase();
+  try {
+    const r = await api('/admin/partners', { method: 'POST', body: JSON.stringify({ name, slug }) });
+    $('pName').value = ''; $('pSlug').value = '';
+    showNewLinks(name, r.slug, r.invite);
+    await loadPartners();
+  } catch (e) {
+    if (e.message === 'slug_taken') $('pErr').textContent = 'هذا المعرّف مستخدم لشخص آخر. اختر معرّفاً مختلفاً.';
+    else if (e.message === 'bad_partner') $('pErr').textContent = 'المعرّف: حروف إنجليزية صغيرة وأرقام و- أو _ فقط (2 إلى 32).';
+    else handle(e);
+  }
+};
+
+async function loadPartners() {
+  const { partners, invites, now } = await api('/admin/partners');
+  const box = $('partners');
+  if (!partners.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'لا يوجد مشاهير بعد. أنشئ أول رابط من النموذج أعلاه.'; box.replaceChildren(p); return; }
+  box.replaceChildren(...partners.map((p) => {
+    const card = document.createElement('div'); card.className = 'partner';
+    const head = document.createElement('div'); head.className = 'head';
+    const t = document.createElement('strong'); t.textContent = p.name;
+    const sl = document.createElement('span'); sl.className = 'ltr'; sl.dir = 'ltr'; sl.style.color = 'var(--muted)'; sl.textContent = '?ref=' + p.slug;
+    const newBtn = document.createElement('button'); newBtn.type = 'button'; newBtn.className = 'small'; newBtn.textContent = 'رابط هدية جديد';
+    newBtn.onclick = async () => { newBtn.disabled = true; try { const r = await api('/admin/invites', { method: 'POST', body: JSON.stringify({ partner: p.slug }) }); showNewLinks(p.name, p.slug, r.invite); await loadPartners(); } catch (e) { newBtn.disabled = false; handle(e); } };
+    const left = document.createElement('div'); left.append(t, ' ', sl);
+    head.append(left, newBtn);
+    const nums = document.createElement('div'); nums.className = 'nums';
+    for (const [k, v] of [['زيارات', fmt(p.visits)], ['كلمات جلبها', fmt(p.words)], ['مبيعات', `${usd(p.usd)} (${fmt(p.sales)})`]]) {
+      const s = document.createElement('span'); const b = document.createElement('b'); b.className = 'ltr'; b.textContent = v; s.append(k + ': ', b); nums.append(s);
+    }
+    card.append(head, nums, linkRow('رابط النشر', refUrl(p.slug)));
+    for (const i of invites.filter((x) => x.partner === p.slug)) {
+      const row = document.createElement('div'); row.className = 'inv';
+      const c = document.createElement('code'); c.textContent = i.code.slice(0, 5) + '-' + i.code.slice(5);
+      const st = document.createElement('span');
+      let open = false;
+      if (i.used_at) st.textContent = `✅ استُخدم: «${i.word ?? ''}» #${fmt(i.word_number)}`;
+      else if (i.revoked) st.textContent = '⛔ ملغى';
+      else if (i.expires_at <= now) st.textContent = `⌛ انتهى ${day(i.expires_at)}`;
+      else { st.textContent = `🎁 لم يُستخدم · حتى ${day(i.expires_at)}`; open = true; }
+      row.append(c, st);
+      if (open) {
+        const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'small'; cp.textContent = 'نسخ الرابط';
+        cp.onclick = async () => { try { await navigator.clipboard.writeText(giftUrl(i.code)); cp.textContent = 'تم ✓'; } catch { prompt('انسخ الرابط:', giftUrl(i.code)); } };
+        const rv = document.createElement('button'); rv.type = 'button'; rv.className = 'small danger'; rv.textContent = 'إلغاء';
+        rv.onclick = async () => { if (!confirm('إلغاء رابط الهدية هذا؟ لن يعمل بعد الآن.')) return; try { await api('/admin/invites/revoke', { method: 'POST', body: JSON.stringify({ code: i.code }) }); await loadPartners(); } catch (e) { handle(e); } };
+        const g = document.createElement('span'); g.style.display = 'flex'; g.style.gap = '6px'; g.append(cp, rv); row.append(g);
+      }
+      card.append(row);
+    }
+    return card;
+  }));
+}

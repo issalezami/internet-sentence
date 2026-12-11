@@ -116,6 +116,31 @@ function parseWordInput(raw: unknown, allowFree = false): WordInput {
   return { word, tier, handle, country, lang };
 }
 
+/** A partner's share-link slug, if the browser sent a well-formed one. Unknown slugs are dropped in SQL. */
+function parseRef(raw: unknown): string | null {
+  return typeof raw === 'string' && /^[a-z0-9_-]{1,32}$/.test(raw) ? raw : null;
+}
+/** Partner slug as stored: the slug if that partner exists, else NULL. */
+const REF_SQL = (param: string) => `(SELECT slug FROM partners WHERE slug = ${param})`;
+
+const INVITE_DAYS = 10;
+const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
+function newInviteCode() {
+  const b = crypto.getRandomValues(new Uint8Array(10));
+  return [...b].map((x) => INVITE_ALPHABET[x % INVITE_ALPHABET.length]).join('');
+}
+const cleanInvite = (raw: unknown) => (typeof raw === 'string' ? raw.toUpperCase().replace(/[^A-Z0-9]/g, '') : '');
+
+/** Why a gift link can't be used (or null if it can). */
+async function inviteProblem(env: Env, code: string): Promise<string | null> {
+  if (code.length !== 10) return 'invite_invalid';
+  const inv = await env.DB.prepare(`SELECT used_at, revoked, expires_at FROM invites WHERE code = ?1`).bind(code).first<{ used_at: string | null; revoked: number; expires_at: string }>();
+  if (!inv || inv.revoked) return 'invite_invalid';
+  if (inv.used_at) return 'invite_used';
+  if (inv.expires_at <= now()) return 'invite_expired';
+  return null;
+}
+
 function priceFor(env: Env, tier: number): string | undefined {
   return ({ 5: env.PADDLE_PRICE_5, 10: env.PADDLE_PRICE_10 } as Record<number, string | undefined>)[tier];
 }
@@ -127,8 +152,8 @@ async function finalizeOrder(env: Env, orderId: string, txnId: string) {
   await env.DB.batch([
     env.DB.prepare(`UPDATE orders SET status = 'completed', paddle_txn_id = ?2, completed_at = ?3 WHERE id = ?1 AND status <> 'completed'`).bind(orderId, txnId, t),
     env.DB.prepare(
-      `INSERT OR IGNORE INTO words (number, order_id, word, tier, handle, country, lang, created_at)
-       SELECT CASE WHEN tier = 10 THEN ${NEXT_GOLD} ELSE ${NEXT_PLAIN} END, id, word, tier, handle, country, lang, ?2
+      `INSERT OR IGNORE INTO words (number, order_id, word, tier, handle, country, lang, created_at, ref)
+       SELECT CASE WHEN tier = 10 THEN ${NEXT_GOLD} ELSE ${NEXT_PLAIN} END, id, word, tier, handle, country, lang, ?2, ref
        FROM orders WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM words WHERE order_id = ?1)`
     ).bind(orderId, t),
   ]);
@@ -383,6 +408,51 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     }, 200, dev.known ? {} : { 'set-cookie': deviceCookie(dev.id, url) });
   }
 
+  // A browser arrived through a partner's share link (sent once per browser).
+  if (method === 'POST' && path === '/hit') {
+    const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    const ref = parseRef(body.ref);
+    if (ref) await env.DB.prepare(`UPDATE partners SET visits = visits + 1 WHERE slug = ?1`).bind(ref).run();
+    return json({ ok: true });
+  }
+
+  // Gift link: can this code still be used?
+  const giftCheck = /^\/invite\/([A-Za-z0-9-]{1,24})$/.exec(path);
+  if (method === 'GET' && giftCheck) {
+    const code = cleanInvite(giftCheck[1]);
+    const problem = await inviteProblem(env, code);
+    if (problem) throw new HttpError(problem === 'invite_invalid' ? 404 : 410, problem);
+    const inv = await env.DB.prepare(`SELECT expires_at FROM invites WHERE code = ?1`).bind(code).first<{ expires_at: string }>();
+    return json({ ok: true, expiresAt: inv!.expires_at });
+  }
+
+  // Gift link: one free gold word. Takes the next ordinary place: milestone seats stay for paid gold words.
+  if (method === 'POST' && path === '/invite/redeem') {
+    const origin = req.headers.get('origin');
+    if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
+    const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    const code = cleanInvite(body.code);
+    const input = parseWordInput({ ...body, tier: 10 });
+    const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
+    if (env.TURNSTILE_SECRET && !(await verifyTurnstile(env, body.turnstile, ip))) throw new HttpError(403, 'bot_check');
+    const problem = await inviteProblem(env, code);
+    if (problem) throw new HttpError(problem === 'invite_invalid' ? 404 : 410, problem);
+    // One transaction: claim the code, then add the word only if this request claimed it.
+    const stamp = now(), orderId = `invite_${code}`;
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE invites SET used_at = ?2 WHERE code = ?1 AND used_at IS NULL AND revoked = 0 AND expires_at > ?2`).bind(code, stamp),
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO words (number, order_id, word, tier, handle, country, lang, created_at, ref)
+         SELECT ${NEXT_PLAIN}, ?2, ?3, 10, ?4, ?5, ?6, ?7, partner FROM invites WHERE code = ?1 AND used_at = ?7`
+      ).bind(code, orderId, input.word, input.handle, input.country, input.lang, stamp),
+      env.DB.prepare(`UPDATE invites SET word_number = (SELECT number FROM words WHERE order_id = ?2) WHERE code = ?1 AND used_at = ?3`).bind(code, orderId, stamp),
+    ]);
+    const row = await env.DB.prepare(`SELECT number FROM words WHERE order_id = ?1 AND created_at = ?2`).bind(orderId, stamp).first<{ number: number }>();
+    if (!row) throw new HttpError(410, (await inviteProblem(env, code)) ?? 'invite_used');
+    await refreshCaches(env);
+    return json({ number: row.number, word: input.word, tier: 10, total: await totalWords(env) });
+  }
+
   // A free normal word: one per device, a few per network per day, and a human check.
   if (method === 'POST' && path === '/free') {
     const origin = req.headers.get('origin');
@@ -404,8 +474,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const claim = await env.DB.prepare(`INSERT OR IGNORE INTO free_claims (device_hash, ip_hash, created_at) VALUES (?1, ?2, ?3)`).bind(devHash, ipHash, now()).run();
     if (!claim.meta.changes) throw new HttpError(409, 'free_used');
     const row = await env.DB.prepare(
-      `INSERT INTO words (number, order_id, word, tier, handle, country, lang, created_at) VALUES (${NEXT_PLAIN}, ?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING number`
-    ).bind(`free_${randomId()}`, input.word, FREE_TIER, input.handle, input.country, input.lang, now()).first<{ number: number }>();
+      `INSERT INTO words (number, order_id, word, tier, handle, country, lang, created_at, ref) VALUES (${NEXT_PLAIN}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ${REF_SQL('?8')}) RETURNING number`
+    ).bind(`free_${randomId()}`, input.word, FREE_TIER, input.handle, input.country, input.lang, now(), parseRef(body.ref)).first<{ number: number }>();
     await env.DB.prepare(`UPDATE free_claims SET word_number = ?1 WHERE device_hash = ?2`).bind(row!.number, devHash).run();
     await refreshCaches(env);
     return json({ number: row!.number, word: input.word, tier: FREE_TIER, total: await totalWords(env) });
@@ -448,7 +518,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (method === 'POST' && path === '/orders') {
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
-    const input = parseWordInput(await req.json().catch(() => null));
+    const raw = await req.json().catch(() => null);
+    const input = parseWordInput(raw);
     const priceId = priceFor(env, input.tier);
     if (!priceId || !env.PADDLE_CLIENT_TOKEN) throw new HttpError(503, 'payments_not_configured');
 
@@ -460,8 +531,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 
     const id = randomId();
     await env.DB.prepare(
-      `INSERT INTO orders (id, word, tier, handle, country, lang, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
-    ).bind(id, input.word, input.tier, input.handle, input.country, input.lang, ipHash, now()).run();
+      `INSERT INTO orders (id, word, tier, handle, country, lang, ip_hash, created_at, ref) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ${REF_SQL('?9')})`
+    ).bind(id, input.word, input.tier, input.handle, input.country, input.lang, ipHash, now(), parseRef((raw as Record<string, unknown> | null)?.ref)).run();
     return json({ orderId: id, priceId });
   }
 
@@ -514,6 +585,28 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     await requireAdmin(env, req);
     if (method === 'GET' && path === '/admin/summary') return json(await adminSummary(env));
     if (method === 'GET' && path === '/admin/words') return json(await adminWords(env, url));
+    if (method === 'GET' && path === '/admin/partners') return json(await adminPartners(env));
+    // New partner (name + slug for the share link) with a first gift link.
+    if (method === 'POST' && path === '/admin/partners') {
+      const body = (await req.json().catch(() => ({}))) as { name?: string; slug?: string };
+      const name = (body.name ?? '').trim().slice(0, 60);
+      const slug = (body.slug ?? '').trim().toLowerCase();
+      if (!name || !/^[a-z0-9_-]{2,32}$/.test(slug)) throw new HttpError(400, 'bad_partner');
+      const made = await env.DB.prepare(`INSERT OR IGNORE INTO partners (slug, name, created_at) VALUES (?1, ?2, ?3)`).bind(slug, name, now()).run();
+      if (!made.meta.changes) throw new HttpError(409, 'slug_taken');
+      return json({ slug, invite: await createInvite(env, slug) });
+    }
+    if (method === 'POST' && path === '/admin/invites') {
+      const body = (await req.json().catch(() => ({}))) as { partner?: string };
+      const slug = parseRef(body.partner);
+      if (!slug || !(await env.DB.prepare(`SELECT 1 FROM partners WHERE slug = ?1`).bind(slug).first())) throw new HttpError(404, 'no_partner');
+      return json({ invite: await createInvite(env, slug) });
+    }
+    if (method === 'POST' && path === '/admin/invites/revoke') {
+      const body = (await req.json().catch(() => ({}))) as { code?: string };
+      await env.DB.prepare(`UPDATE invites SET revoked = 1 WHERE code = ?1 AND used_at IS NULL`).bind(cleanInvite(body.code)).run();
+      return json({ ok: true });
+    }
     // Hide (remove from the sentence) or restore a word. Its number is never reused.
     if (method === 'POST' && path === '/admin/hide') {
       const body = (await req.json().catch(() => ({}))) as { number?: number; hidden?: boolean };
@@ -560,6 +653,7 @@ async function adminSummary(env: Env) {
   const [w, m, days, sales, countries, pending] = await env.DB.batch([
     env.DB.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(hidden = 0), 0) AS visible, COALESCE(SUM(hidden = 1), 0) AS hidden,
       COALESCE(SUM(hidden = 0 AND tier = 0), 0) AS free, COALESCE(SUM(hidden = 0 AND tier = 5), 0) AS big, COALESCE(SUM(hidden = 0 AND tier = 10), 0) AS gold,
+      COALESCE(SUM(hidden = 0 AND order_id LIKE 'invite_%'), 0) AS gifted,
       COUNT(DISTINCT CASE WHEN hidden = 0 THEN country END) AS countries, COALESCE(SUM(created_at >= ?1), 0) AS today,
       MAX(number) AS last FROM words`).bind(today),
     env.DB.prepare(`SELECT COUNT(*) AS orders, COALESCE(SUM(tier), 0) AS gross,
@@ -591,18 +685,42 @@ async function adminSummary(env: Env) {
   };
 }
 
+async function createInvite(env: Env, partner: string) {
+  const t = now(), expires = new Date(Date.now() + INVITE_DAYS * 86400_000).toISOString();
+  for (let i = 0; i < 5; i++) {
+    const code = newInviteCode();
+    const r = await env.DB.prepare(`INSERT OR IGNORE INTO invites (code, partner, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)`).bind(code, partner, t, expires).run();
+    if (r.meta.changes) return { code, expiresAt: expires };
+  }
+  throw new HttpError(500, 'no_code');
+}
+
+/** Each partner: visits through the share link, words and paid sales they brought, and their gift links. */
+async function adminPartners(env: Env) {
+  const [partners, invites] = await env.DB.batch([
+    env.DB.prepare(`SELECT p.slug, p.name, p.created_at, p.visits,
+        (SELECT COUNT(*) FROM words WHERE ref = p.slug AND hidden = 0 AND order_id NOT LIKE 'invite_%') AS words,
+        (SELECT COUNT(*) FROM orders WHERE ref = p.slug AND status = 'completed' AND paddle_txn_id IS NOT NULL AND refunded_at IS NULL) AS sales,
+        (SELECT COALESCE(SUM(tier), 0) FROM orders WHERE ref = p.slug AND status = 'completed' AND paddle_txn_id IS NOT NULL AND refunded_at IS NULL) AS usd
+      FROM partners AS p ORDER BY p.created_at DESC`),
+    env.DB.prepare(`SELECT i.code, i.partner, i.created_at, i.expires_at, i.used_at, i.revoked, i.word_number, w.word
+      FROM invites AS i LEFT JOIN words AS w ON w.number = i.word_number ORDER BY i.created_at DESC`),
+  ]);
+  return { partners: partners.results, invites: invites.results, now: now() };
+}
+
 /** Newest words first, 50 at a time. q: "#123" (number), "@name" (username) or text inside a word. */
 async function adminWords(env: Env, url: URL) {
   const q = (url.searchParams.get('q') ?? '').trim().slice(0, 60);
   const before = Number(url.searchParams.get('before')) || 2 ** 31;
   let where = 'w.number < ?1', arg: string | number | null = null;
   if (/^#?\d+$/.test(q)) return { words: (await env.DB.prepare(`SELECT w.number, w.word, w.tier, w.handle, w.country, w.hidden, w.created_at,
-      o.refunded_at IS NOT NULL AS refunded, o.paddle_txn_id IS NOT NULL AS paid
+      o.refunded_at IS NOT NULL AS refunded, o.paddle_txn_id IS NOT NULL AS paid, w.order_id LIKE 'invite_%' AS gifted, w.ref
     FROM words AS w LEFT JOIN orders AS o ON o.id = w.order_id WHERE w.number = ?1`).bind(Number(q.replace('#', ''))).all()).results };
   else if (q.startsWith('@')) { where += ` AND lower(w.handle) LIKE ?2`; arg = `%${q.slice(1).toLowerCase()}%`; }
   else if (q) { where += ` AND lower(w.word) LIKE ?2`; arg = `%${q.toLowerCase()}%`; }
   const stmt = env.DB.prepare(`SELECT w.number, w.word, w.tier, w.handle, w.country, w.hidden, w.created_at,
-      o.refunded_at IS NOT NULL AS refunded, o.paddle_txn_id IS NOT NULL AS paid
+      o.refunded_at IS NOT NULL AS refunded, o.paddle_txn_id IS NOT NULL AS paid, w.order_id LIKE 'invite_%' AS gifted, w.ref
     FROM words AS w LEFT JOIN orders AS o ON o.id = w.order_id WHERE ${where} ORDER BY w.number DESC LIMIT 50`);
   const rows = await (arg === null ? stmt.bind(before) : stmt.bind(before, arg)).all();
   return { words: rows.results };
