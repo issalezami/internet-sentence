@@ -11,11 +11,12 @@ const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
 const REGIONS = 'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
-const flag = (c) => (c && c.length === 2 ? String.fromCodePoint(...c.toUpperCase().split('').map((ch) => 127397 + ch.charCodeAt(0))) : '');
+// 'XX' = country unknown (the server couldn't tell it from the connection): a globe instead of a flag.
+const flag = (c) => (c === 'XX' ? '🌍' : c && c.length === 2 ? String.fromCodePoint(...c.toUpperCase().split('').map((ch) => 127397 + ch.charCodeAt(0))) : '');
 const PADDLE_LOCALES = new Set(['ar', 'da', 'de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'no', 'pl', 'pt', 'ru', 'sv', 'tr', 'zh-Hans', 'cs', 'hu', 'uk', 'id', 'th', 'vi']);
 
 const S = {
-  lang: 'en', t: {}, tier: 0, freeUsed: false, country: 'OM', draft: '', words: [], total: 0, stats: null, cfg: null,
+  lang: 'en', t: {}, tier: 0, freeUsed: false, country: 'XX', draft: '', words: [], total: 0, stats: null, cfg: null,
   mine: null, orderId: null, busy: false, paddleReady: false,
 };
 
@@ -97,7 +98,7 @@ function renderLegalLinks() {
 }
 
 const names = () => { try { return new Intl.DisplayNames([S.lang], { type: 'region' }); } catch { return null; } };
-const cname = (code, dn = names()) => { try { return dn ? dn.of(code) : code; } catch { return code; } };
+const cname = (code, dn = names()) => { if (code === 'XX') return ''; try { return dn ? dn.of(code) : code; } catch { return code; } };
 
 function renderLangSelect() {
   const sel = $('lang');
@@ -109,11 +110,10 @@ function renderLangSelect() {
   sel.value = S.lang;
   sel.onchange = () => setLang(sel.value);
 }
+// The country is never chosen: the server reads it from the connection. The page only shows its flag.
 function renderCountries() {
-  const dn = names();
-  const opts = REGIONS.map((c) => ({ c, n: cname(c, dn) })).sort((a, b) => a.n.localeCompare(b.n, S.lang));
-  $('country').innerHTML = opts.map((o) => `<option value="${o.c}">${flag(o.c)}  ${esc(o.n)}</option>`).join('');
-  $('country').value = S.country;
+  $('hFlag').textContent = flag(S.country);
+  renderPreview();
 }
 
 // ───────── sentence ─────────
@@ -373,7 +373,7 @@ function renderEarlier() {
 function renderPreview() {
   const clean = S.draft.replace(/\s+/g, '').slice(0, 20);
   const p = $('preview');
-  p.textContent = clean;
+  p.innerHTML = clean ? `<span class="fl" aria-hidden="true">${flag(S.country)}</span>${esc(clean)}` : '';
   p.className = 'preview ' + (S.tier === 10 ? 't10' : S.tier === 5 ? 't5' : '');
 }
 
@@ -447,7 +447,7 @@ async function addGiftWord(word, handle) {
   try {
     const res = await fetch('/api/invite/redeem', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ code: S.invite.code, word, handle, country: S.country, lang: S.lang, turnstile: token }),
+      body: JSON.stringify({ code: S.invite.code, word, handle, lang: S.lang, turnstile: token }),
     });
     const data = await res.json();
     if (token && window.turnstile) { ts.token = null; window.turnstile.reset(ts.id); }
@@ -473,7 +473,6 @@ $('tiers').addEventListener('click', (e) => {
   renderTiers();
 });
 $('word').addEventListener('input', (e) => { S.draft = e.target.value; renderPreview(); });
-$('country').addEventListener('change', (e) => { S.country = e.target.value; store.set('country', S.country); });
 
 // ───────── stats ─────────
 /** Numbers roll up to their new value instead of jumping. */
@@ -671,7 +670,7 @@ async function addWord() {
   try {
     const res = await fetch('/api/orders', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ word, tier: S.tier, country: S.country, lang: S.lang, handle, ref: currentRef() }),
+      body: JSON.stringify({ word, tier: S.tier, lang: S.lang, handle, ref: currentRef() }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -694,6 +693,7 @@ $('addBtn').onclick = () => { unlockAudio(); addWord(); };
 /** After payment, Paddle tells our server by webhook. We wait for the word to exist (usually 1–5 s). */
 /** Your word is in the sentence (free or paid): show it, celebrate, invite sharing. */
 async function wordLanded(d) {
+  if (d.country) S.country = d.country;      // the server's answer is the truth
   S.mine = { number: d.number, word: d.word, tier: d.tier ?? S.tier, country: S.country, handle: store.get('handle') || null };
   store.set('mine', JSON.stringify(S.mine));
   S.total = Math.max(S.total, d.total || 0);
@@ -748,7 +748,7 @@ async function addFreeWord(word, handle) {
   try {
     const res = await fetch('/api/free', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ word, handle, country: S.country, lang: S.lang, turnstile: token, ref: currentRef() }),
+      body: JSON.stringify({ word, handle, lang: S.lang, turnstile: token, ref: currentRef() }),
     });
     const data = await res.json();
     if (token && window.turnstile) { ts.token = null; window.turnstile.reset(ts.id); } // tokens are single-use
@@ -906,7 +906,7 @@ function setupMotion() {
   applyTheme(theme());
   connectOnline();
   setupMotion();
-  S.country = store.get('country') || 'OM';
+  S.country = 'XX';                          // until /api/config says where the visitor is
   $('handle').value = store.get('handle') ? '@' + store.get('handle') : '';
   try { const m = JSON.parse(store.get('mine') || 'null'); if (m?.number && m.word) S.mine = m; } catch {}   // your word, kept for the share image
   decorate();
@@ -917,7 +917,8 @@ function setupMotion() {
     S.cfg = await fetch('/api/config').then((x) => x.json());
     S.freeUsed = !!S.cfg.freeUsed;
     if (S.cfg.contactEmail) { $('contact').href = 'mailto:' + S.cfg.contactEmail; $('contact').hidden = false; }
-    if (!store.get('country') && S.cfg.country && REGIONS.includes(S.cfg.country)) { S.country = S.cfg.country; $('country').value = S.country; }
+    if (S.cfg.country) S.country = S.cfg.country;
+    renderCountries();
   } catch {}
   await readPartnerLinks();
   renderTiers();

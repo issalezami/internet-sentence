@@ -3,8 +3,8 @@ const $ = (id) => document.getElementById(id);
 const KEY = 'adminToken';
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const usd = (n) => { const v = Number(n || 0); return '$' + v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); };
-const flag = (cc) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '');
-const country = (() => { try { const d = new Intl.DisplayNames(['ar'], { type: 'region' }); return (cc) => d.of(cc) || cc; } catch { return (cc) => cc; } })();
+const flag = (cc) => (cc === 'XX' ? '🌍' : cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '');
+const country = (() => { try { const d = new Intl.DisplayNames(['ar'], { type: 'region' }); return (cc) => (cc === 'XX' ? 'غير معروفة' : d.of(cc) || cc); } catch { return (cc) => cc; } })();
 
 let token = sessionStorage.getItem(KEY) || '';
 let lastNumber = null, query = '';

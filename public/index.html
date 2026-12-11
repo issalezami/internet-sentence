@@ -109,6 +109,10 @@ h1 span{display:inline-block;margin-top:10px;background:var(--gold);color:var(--
 .new{animation:pop .5s ease-out}
 .caret{display:inline-block;width:4px;height:1em;background:var(--red);vertical-align:-.12em;margin-inline-start:6px;animation:caret 1s steps(2) infinite}
 .preview{opacity:.45}
+.preview .fl{margin-inline-end:6px}
+.hwrap{position:relative;display:flex}
+.hwrap .field{flex:1;padding-inline-start:56px}
+.hflag{position:absolute;inset-inline-start:16px;top:50%;transform:translateY(-50%);font-size:26px;line-height:1;pointer-events:none}
 .toast{align-self:flex-start;background:var(--bg);color:var(--ink);padding:8px 14px;font-size:14px;font-weight:700;animation:slidein .4s ease-out}
 .conf{position:absolute;top:0;width:10px;height:16px;animation:fall 1.4s ease-in forwards}
 .cols{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
@@ -273,9 +277,7 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
         <label for="word" data-t="wordLabel"></label>
         <input id="word" class="field" type="text" dir="auto" maxlength="20" autocomplete="off">
         <label for="handle" id="handleLabel"></label>
-        <input id="handle" class="field" type="text" dir="auto" maxlength="25" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="@yourname">
-        <label for="country" data-t="yourCountry"></label>
-        <select id="country" class="field" style="font-size:18px;font-weight:400"></select>
+        <div class="hwrap"><span class="hflag" id="hFlag" aria-hidden="true"></span><input id="handle" class="field" type="text" dir="auto" maxlength="25" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="@yourname"></div>
         <div class="tiers" role="group" id="tiers"></div>
         <span class="note" id="tierNote"></span>
         <div id="tsBox" hidden></div>

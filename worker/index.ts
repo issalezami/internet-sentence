@@ -34,6 +34,12 @@ const MAX_ORDERS_PER_10_MIN = 20;
 const REGIONS = new Set(
   'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ')
 );
+const UNKNOWN_COUNTRY = 'XX'; // the visitor's country could not be told from their connection
+/** The visitor's country, from Cloudflare's view of their connection. The browser never chooses it. */
+function visitorCountry(req: Request): string {
+  const cc = ((req as Request & { cf?: { country?: string } }).cf?.country ?? '').toUpperCase();
+  return REGIONS.has(cc) ? cc : UNKNOWN_COUNTRY;
+}
 const LANGS = new Set('en ar es fr pt de it ru uk pl nl tr fa ur hi bn id ms fil vi th zh ja ko sw'.split(' '));
 const WORD_COLS = 'number, word, tier, handle, country';
 
@@ -104,7 +110,7 @@ function parseWordInput(raw: unknown, allowFree = false): WordInput {
   const tier = Number(r.tier);
   if (!(TIERS[tier] || (allowFree && tier === FREE_TIER))) throw new HttpError(400, 'bad_tier');
   const country = typeof r.country === 'string' ? r.country.toUpperCase() : '';
-  if (!REGIONS.has(country)) throw new HttpError(400, 'bad_country');
+  if (!REGIONS.has(country) && country !== UNKNOWN_COUNTRY) throw new HttpError(400, 'bad_country');
   const lang = typeof r.lang === 'string' && LANGS.has(r.lang) ? r.lang : 'en';
   let handle: string | null = null;
   if (typeof r.handle === 'string' && r.handle.trim()) {
@@ -202,9 +208,9 @@ async function stats(env: Env) {
   const cached = await env.CACHE.get('stats', 'json');
   if (cached) { statsMemo = { at: Date.now(), value: cached }; return cached; }
   const [totals, top, open] = await env.DB.batch([
-    env.DB.prepare(`SELECT COALESCE(SUM(words), 0) AS total_words, COALESCE(SUM(words > 0), 0) AS countries,
+    env.DB.prepare(`SELECT COALESCE(SUM(words), 0) AS total_words, COALESCE(SUM(words > 0 AND country <> 'XX'), 0) AS countries,
                     COALESCE(SUM(gold), 0) AS gold_words FROM country_counts`),
-    env.DB.prepare(`SELECT country, words FROM country_counts WHERE words > 0 ORDER BY words DESC LIMIT 6`),
+    env.DB.prepare(`SELECT country, words FROM country_counts WHERE words > 0 AND country <> 'XX' ORDER BY words DESC LIMIT 6`),
     env.DB.prepare(OPEN_SEATS),
   ]);
   const out = { ...(totals.results[0] as object), topCountries: top.results, open: (open.results as { m: number }[]).map((r) => r.m) };
@@ -408,7 +414,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       freeUsed: dev.known ? await freeUsed(env, dev.id) : false,
       siteUrl: env.SITE_URL || url.origin,
       contactEmail: env.CONTACT_EMAIL || null,
-      country: (req as Request & { cf?: { country?: string } }).cf?.country ?? null,
+      country: visitorCountry(req),
     }, 200, dev.known ? {} : { 'set-cookie': deviceCookie(dev.id, url) });
   }
 
@@ -436,7 +442,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
     const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
     const code = cleanInvite(body.code);
-    const input = parseWordInput({ ...body, tier: 10 });
+    const input = parseWordInput({ ...body, tier: 10, country: visitorCountry(req) });
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
     if (env.TURNSTILE_SECRET && !(await verifyTurnstile(env, body.turnstile, ip))) throw new HttpError(403, 'bot_check');
     const problem = await inviteProblem(env, code);
@@ -454,7 +460,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const row = await env.DB.prepare(`SELECT number FROM words WHERE order_id = ?1 AND created_at = ?2`).bind(orderId, stamp).first<{ number: number }>();
     if (!row) throw new HttpError(410, (await inviteProblem(env, code)) ?? 'invite_used');
     await refreshCaches(env);
-    return json({ number: row.number, word: input.word, tier: 10, total: await totalWords(env) });
+    return json({ number: row.number, word: input.word, tier: 10, country: input.country, total: await totalWords(env) });
   }
 
   // A free normal word: one per device, a few per network per day, and a human check.
@@ -462,7 +468,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
     const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
-    const input = parseWordInput({ ...body, tier: FREE_TIER }, true);
+    const input = parseWordInput({ ...body, tier: FREE_TIER, country: visitorCountry(req) }, true);
     const dev = readDevice(req);
     if (!dev.known) throw new HttpError(400, 'no_device'); // the page sets the cookie via /api/config first
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
@@ -482,7 +488,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     ).bind(`free_${randomId()}`, input.word, FREE_TIER, input.handle, input.country, input.lang, now(), parseRef(body.ref)).first<{ number: number }>();
     await env.DB.prepare(`UPDATE free_claims SET word_number = ?1 WHERE device_hash = ?2`).bind(row!.number, devHash).run();
     await refreshCaches(env);
-    return json({ number: row!.number, word: input.word, tier: FREE_TIER, total: await totalWords(env) });
+    return json({ number: row!.number, word: input.word, tier: FREE_TIER, country: input.country, total: await totalWords(env) });
   }
 
   if (method === 'GET' && path === '/sentence') {
@@ -523,7 +529,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
     const raw = await req.json().catch(() => null);
-    const input = parseWordInput(raw);
+    const input = parseWordInput({ ...((raw as object | null) ?? {}), country: visitorCountry(req) });
     const priceId = priceFor(env, input.tier);
     if (!priceId || !env.PADDLE_CLIENT_TOKEN) throw new HttpError(503, 'payments_not_configured');
 
@@ -543,11 +549,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   // Checkout step 2: the browser polls this until Paddle's webhook has turned the order into a word.
   const status = /^\/orders\/([0-9a-f]{32})$/.exec(path);
   if (method === 'GET' && status) {
-    const order = await env.DB.prepare(`SELECT id, word, tier, status FROM orders WHERE id = ?1`).bind(status[1]).first<{ id: string; word: string; tier: number; status: string }>();
+    const order = await env.DB.prepare(`SELECT id, word, tier, status, country FROM orders WHERE id = ?1`).bind(status[1]).first<{ id: string; word: string; tier: number; status: string; country: string }>();
     if (!order) throw new HttpError(404, 'order_not_found');
     if (order.status !== 'completed') return json({ status: order.status }, 202);
     const w = await env.DB.prepare(`SELECT number FROM words WHERE order_id = ?1`).bind(order.id).first<{ number: number }>();
-    return json({ status: 'completed', number: w?.number, total: await totalWords(env), word: order.word, tier: order.tier });
+    return json({ status: 'completed', number: w?.number, total: await totalWords(env), word: order.word, tier: order.tier, country: order.country });
   }
 
   // Paddle → us. Signed; the order is only completed if the price matches its tier.
@@ -662,7 +668,7 @@ async function adminSummary(env: Env) {
     env.DB.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(hidden = 0), 0) AS visible, COALESCE(SUM(hidden = 1), 0) AS hidden,
       COALESCE(SUM(hidden = 0 AND tier = 0), 0) AS free, COALESCE(SUM(hidden = 0 AND tier = 5), 0) AS big, COALESCE(SUM(hidden = 0 AND tier = 10), 0) AS gold,
       COALESCE(SUM(hidden = 0 AND order_id LIKE 'invite_%'), 0) AS gifted,
-      COUNT(DISTINCT CASE WHEN hidden = 0 THEN country END) AS countries, COALESCE(SUM(created_at >= ?1), 0) AS today,
+      COUNT(DISTINCT CASE WHEN hidden = 0 AND country <> 'XX' THEN country END) AS countries, COALESCE(SUM(created_at >= ?1), 0) AS today,
       MAX(number) AS last FROM words`).bind(today),
     env.DB.prepare(`SELECT COUNT(*) AS orders, COALESCE(SUM(tier), 0) AS gross,
       COALESCE(SUM(refunded_at IS NOT NULL), 0) AS refunds, COALESCE(SUM(CASE WHEN refunded_at IS NOT NULL THEN tier ELSE 0 END), 0) AS refunded,
