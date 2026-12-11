@@ -584,9 +584,14 @@ function toast(w) {
   el.textContent = `${flag(w.country)} ${w.handle ? '@' + w.handle : '#' + fmt(w.number)} ${S.t.justAdded} “${w.word}” · ${S.t.from} ${cname(w.country)}`;
   el.classList.remove('toast'); void el.offsetWidth; el.classList.add('toast');
 }
-async function loadSentence() {
-  const r = await fetch('/api/sentence?limit=50').then((x) => x.json());
-  S.words = r.words || [];
+async function loadSentence(attempt = 0) {
+  let r = null;
+  try { const x = await fetch('/api/sentence?limit=50'); if (x.ok) r = await x.json(); } catch {}
+  if (!r?.words) {                    // a passing server error: keep what is shown and try again soon
+    if (attempt < 5) setTimeout(() => loadSentence(attempt + 1), 2000 * (attempt + 1));
+    return;
+  }
+  S.words = r.words;
   S.total = r.total || S.words.length;
   renderWords();
 }
@@ -943,7 +948,7 @@ function setupMotion() {
   await readPartnerLinks();
   renderTiers();
   if (S.giftBad) showError('giftBad');
-  await Promise.all([loadSentence(), loadStats(), checkMine()]);
+  await Promise.allSettled([loadSentence(), loadStats(), checkMine()]);
   renderShare();
   schedulePoll();
   setInterval(() => { if (!document.hidden) loadStats(); }, 30000);

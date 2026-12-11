@@ -176,16 +176,15 @@ const TAIL_SIZE = 200;
 const TAIL_TTL_MS = 2_000;
 type WordRow = { number: number } & Record<string, unknown>;
 let tail: { at: number; words: WordRow[] } | null = null; // oldest → newest
-let tailLoading: Promise<WordRow[]> | null = null;
 
+// Each request runs its own query when the snapshot is stale. A pending D1 promise must not be shared
+// between requests: Workers ties I/O to the request that started it, and another request awaiting it can fail.
 async function newestWords(env: Env): Promise<WordRow[]> {
   if (tail && Date.now() - tail.at < TAIL_TTL_MS) return tail.words;
-  // Many requests can arrive while D1 is answering; let them share one query.
-  tailLoading ??= env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 ORDER BY number DESC LIMIT ?1`)
-    .bind(TAIL_SIZE).all<WordRow>()
-    .then((r) => { const words = r.results.reverse(); tail = { at: Date.now(), words }; return words; })
-    .finally(() => { tailLoading = null; });
-  return tailLoading;
+  const r = await env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 ORDER BY number DESC LIMIT ?1`).bind(TAIL_SIZE).all<WordRow>();
+  const words = r.results.reverse();
+  tail = { at: Date.now(), words };
+  return words;
 }
 function forgetNewestWords() { tail = null; statsMemo = null; overviewMemo.clear(); }
 
@@ -806,7 +805,7 @@ export default {
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message, ...(e.codes ? { codes: e.codes } : {}) }, e.status);
       console.error(e);
-      return json({ error: 'server' }, 500);
+      return json({ error: 'server', detail: String((e as Error)?.message ?? e).slice(0, 160) }, 500);
     }
   },
 
