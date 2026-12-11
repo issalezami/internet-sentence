@@ -21,6 +21,7 @@ export interface Env {
   // Secrets (Cloudflare → Settings → Variables → type Secret).
   PADDLE_WEBHOOK_SECRET?: string;
   ADMIN_TOKEN?: string;
+  ADMIN_PAGE_PASSWORD?: string; // Secret: the /admin password (used instead of ADMIN_TOKEN when set)
   IP_SALT?: string;
 }
 
@@ -508,7 +509,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ ok: true, number: w?.number });
   }
 
-  // ── Admin dashboard (/admin): every call needs the ADMIN_TOKEN password ──
+  // ── Admin dashboard (/admin): every call needs the admin password (ADMIN_PAGE_PASSWORD, else ADMIN_TOKEN) ──
   if (path.startsWith('/admin/')) {
     await requireAdmin(env, req);
     if (method === 'GET' && path === '/admin/summary') return json(await adminSummary(env));
@@ -537,7 +538,7 @@ async function requireAdmin(env: Env, req: Request) {
   let fails = 0;
   try { fails = Number(await env.CACHE.get(key)) || 0; } catch { /* KV unavailable: still check the password */ }
   if (fails >= ADMIN_MAX_FAILS) throw new HttpError(429, 'locked');
-  const token = env.ADMIN_TOKEN ?? '';
+  const token = env.ADMIN_PAGE_PASSWORD || env.ADMIN_TOKEN || '';
   // A short password is treated as not set: the dashboard stays closed until a strong one is configured.
   if (token.length < 12 || !safeEqual(req.headers.get('authorization') ?? '', `Bearer ${token}`)) {
     try { await env.CACHE.put(key, String(fails + 1), { expirationTtl: ADMIN_LOCK_SECONDS }); } catch { /* ignore */ }

@@ -22,7 +22,7 @@ function showLogin(msg = '') {
 }
 function loginMessage(e) {
   if (e.status === 429) return 'محاولات خاطئة كثيرة. انتظر 15 دقيقة ثم حاول.';
-  if (e.message === 'admin_not_configured') return 'لم تُضبط كلمة مرور قوية بعد: ضع ADMIN_TOKEN (12 حرفاً على الأقل) في Cloudflare.';
+  if (e.message === 'admin_not_configured') return 'لم تُضبط كلمة مرور قوية بعد: ضع ADMIN_PAGE_PASSWORD (12 حرفاً على الأقل) في Cloudflare.';
   if (e.status === 401) return 'كلمة المرور غير صحيحة.';
   return 'تعذّر الاتصال. حاول مرة أخرى.';
 }

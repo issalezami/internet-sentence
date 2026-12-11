@@ -24,5 +24,5 @@
   "keep_vars": true,
   "observability": { "enabled": true }
   // Text variables (dashboard): PADDLE_ENV, PADDLE_CLIENT_TOKEN, PADDLE_PRICE_5, PADDLE_PRICE_10, TURNSTILE_SITE_KEY
-  // Secrets (dashboard, type Secret): PADDLE_WEBHOOK_SECRET, ADMIN_TOKEN, IP_SALT, TURNSTILE_SECRET
+  // Secrets (dashboard, type Secret): PADDLE_WEBHOOK_SECRET, ADMIN_PAGE_PASSWORD (/admin), IP_SALT, TURNSTILE_SECRET
 }
