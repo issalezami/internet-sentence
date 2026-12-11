@@ -5,7 +5,7 @@
 // from /api/overview, so nothing else is downloaded), and a page's real words are fetched only
 // when you zoom close enough to it. Full pages never change, so they're cached hard; the last page
 // grows live. Links like /sentence#1234 fly straight to word 1234.
-import { TR, RTL, ANON_LABEL, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T } from './i18n.js';
+import { TR, RTL, ANON_LABEL, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T } from './i18n.js';
 import { ensureFlags } from './flags.js';
 import { audio, startMusic, stopMusic } from './music.js';
 
@@ -15,7 +15,7 @@ const REGIONS = 'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG 
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const flag = (cc) => (/^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '');
 const FONT = "'Twemoji Country Flags','Space Grotesk','Noto Sans','IBM Plex Sans Arabic','Noto Sans SC','Noto Sans JP','Noto Sans KR','Noto Sans Devanagari','Noto Sans Bengali','Noto Sans Thai',system-ui,sans-serif";
-const MILESTONES = [1, 1000, 10000, 100000, 1000000];
+const MILESTONES = [1, 100, 1000, 10000, 100000, 1000000];
 const MS = new Set(MILESTONES);
 const GOLD = '#F2C14E', RED = '#E0533D', DARK = '#16140F';
 
@@ -35,6 +35,8 @@ function setLang(lang) {
   const more = MORE_T[S.lang] || MORE_T.en, sent = SENT_T[S.lang] || SENT_T.en;
   MORE_KEYS.forEach((k, i) => (t[k] = more[i] ?? MORE_T.en[i]));
   SENT_KEYS.forEach((k, i) => (t[k] = sent[i] ?? SENT_T.en[i]));
+  const seat = SEAT_T[S.lang] || SEAT_T.en;
+  SEAT_KEYS.forEach((k, i) => (t[k] = (seat[i] ?? SEAT_T.en[i]).replace(/#\{m\}/g, '\u2066#{m}\u2069')));
   S.t = t;
   document.documentElement.lang = S.lang;
   document.documentElement.dir = RTL.includes(S.lang) ? 'rtl' : 'ltr';
@@ -61,13 +63,19 @@ const worldW = () => Math.min(S.pages, S.cols) * CW - GAP;
 const worldH = () => rows() * CH - GAP;
 const mx = document.createElement('canvas').getContext('2d');   // for measuring text
 
+/** A page's words plus any open milestone seat in its range, as a gold "?" in its place. */
+function withSeats(ch) {
+  const a = ch.p * PAGE + 1, b = a + PAGE - 1, seats = (S.ov?.open || []).filter((m) => m >= a && m <= b);
+  if (!seats.length) return ch.words;
+  return [...ch.words, ...seats.map((m) => ({ number: m, word: `#${fmt(m)} ?`, tier: 10, country: '', seat: true }))].sort((x, y) => x.number - y.number);
+}
 function layoutChunk(ch) {
   const pp = pagePos(ch.p);
   let font = BASE;
   for (let tries = 0; tries < 8; tries++) {
     const items = [], lh = font * LINE, sp = font * 0.34;
     let x = 0, y = 0;
-    for (const w of ch.words) {
+    for (const w of withSeats(ch)) {
       const ms = MS.has(w.number), f = w.tier === 5 ? font * 1.25 : font;
       mx.font = `${w.tier || ms ? 700 : 500} ${f}px ${FONT}`;
       const tw = mx.measureText(w.word).width, pad = w.tier === 10 || ms ? font * 0.2 : 0;
@@ -252,6 +260,15 @@ function drawWords(ch, now) {
     if (x > W || x + it.ww * z < 0) continue;
     const on = inCountry(w);
     g.globalAlpha = on ? 1 : 0.16;
+    if (w.seat) {                                     // an open milestone seat: waiting for a gold word
+      const pulse = 0.5 + 0.5 * Math.sin(now / 300);
+      g.fillStyle = `rgba(242,193,78,${0.25 + 0.2 * pulse})`; g.fillRect(x, y + lh * 0.12, (it.tw + it.pad * 2) * z, lh * 0.76);
+      g.setLineDash([6, 4]); g.strokeStyle = GOLD; g.lineWidth = Math.max(2, f * 0.08);
+      g.strokeRect(x, y + lh * 0.12, (it.tw + it.pad * 2) * z, lh * 0.76); g.setLineDash([]);
+      g.font = `700 ${f}px ${FONT}`; g.fillStyle = C.bg; g.fillText(w.word, x + it.pad * z, base);
+      if (trophy.complete && f >= 8) g.drawImage(trophy, x + (it.tw + it.pad * 2) * z - f * 0.35, y - f * 0.15, f * 0.75, f * 0.75);
+      continue;
+    }
     if (it.ms || w.tier === 10) {                    // gold and milestone words sit on a coloured block
       if (it.ms) { const gr = g.createLinearGradient(x, 0, x + (it.tw + it.pad * 2) * z, 0); ['#FFC93C', '#FF7A7A', '#5AA9FF', '#3FD49A'].forEach((c, i) => gr.addColorStop(i / 3, c)); g.fillStyle = gr; }
       else g.fillStyle = GOLD;
@@ -291,6 +308,7 @@ function drawPins() {
     pins.push({ n, x0: bx - 18, y0: by - 10, x1: bx + tw, y1: y });
   };
   for (const n of S.ov?.ms || []) pin(n, n === 1 ? `#1 · ${S.t.msFirst}` : `#${fmt(n)}`, GOLD, trophy);
+  for (const n of S.ov?.open || []) pin(n, `#${fmt(n)} ?`, '#FFE7A3', trophy);
   if (S.mine && S.mine.number <= S.last) pin(S.mine.number, S.t.myWord, '#FF9E9E', null);
 }
 
@@ -345,6 +363,15 @@ function showCard(hit) {
   const { it, ch } = hit, w = it.w;
   if (!(w.tier === 10 || it.ms)) return hideCard();
   hoverN = w.number;
+  if (w.seat) {
+    tip.querySelector('.tcr').src = '/icons/trophy.webp';
+    tip.querySelector('.tfl').textContent = '';
+    tip.querySelector('.tms').textContent = `${S.t.msWord} #${fmt(w.number)}`;
+    const hs = tip.querySelector('.th'); hs.textContent = S.t.msTake.replace('{m}', fmt(w.number)); hs.classList.remove('anon');
+    tip.querySelector('.tc').textContent = S.t.msWaiting.replace('{m}', fmt(w.number));
+    tip.querySelector('.tn').textContent = '';
+    return placeCard(it, ch);
+  }
   tip.querySelector('.tcr').src = it.ms ? '/icons/trophy.webp' : '/icons/crown.webp';
   tip.querySelector('.tfl').textContent = flag(w.country);
   tip.querySelector('.tms').textContent = it.ms ? (w.number === 1 ? S.t.msFirst : `${S.t.msWord} #${fmt(w.number)}`) : '';
@@ -353,6 +380,9 @@ function showCard(hit) {
   h.classList.toggle('anon', !w.handle);
   tip.querySelector('.tc').textContent = cname(w.country);
   tip.querySelector('.tn').textContent = '#' + fmt(w.number);
+  placeCard(it, ch);
+}
+function placeCard(it, ch) {
   tip.dir = RTL.includes(S.lang) ? 'rtl' : 'ltr';
   tip.hidden = false;
   const r = stage.getBoundingClientRect(), [x, y] = toScreen(it.ax, it.ay);
@@ -410,6 +440,8 @@ function endPtr(e) {
   if (moved || !p) return;
   const hitPin = pins.find((q) => p[0] >= q.x0 && p[0] <= q.x1 && p[1] >= q.y0 && p[1] <= q.y1);
   if (hitPin) return goTo(hitPin.n);
+  const hs = hitWord(p[0], p[1]);
+  if (hs?.it.w.seat) { location.href = `/?gold=1&lang=${S.lang}`; return; }
   if (e.pointerType !== 'mouse') { const h = hitWord(p[0], p[1]); if (h && hoverN !== h.it.w.number) showCard(h); else hideCard(); }
 }
 cv.addEventListener('pointerup', endPtr);
@@ -457,9 +489,9 @@ $('goForm').addEventListener('submit', (e) => {
 });
 $('mineB').onclick = () => { if (!S.mine) return; if (location.hash === '#' + S.mine.number) goTo(S.mine.number); else location.hash = '#' + S.mine.number; };
 function renderMilestones() {
-  const sel = $('msSel'), got = S.ov?.ms || [];
+  const sel = $('msSel'), got = [...(S.ov?.ms || []), ...(S.ov?.open || [])].sort((a, b) => a - b), open = new Set(S.ov?.open || []);
   sel.hidden = !got.length;
-  sel.innerHTML = `<option value="">🏆 ${esc(S.t.milestones)}</option>` + got.map((n) => `<option value="${n}">#${fmt(n)}${n === 1 ? ' · ' + esc(S.t.msFirst) : ''}</option>`).join('');
+  sel.innerHTML = `<option value="">🏆 ${esc(S.t.milestones)}</option>` + got.map((n) => `<option value="${n}">#${fmt(n)}${n === 1 ? ' · ' + esc(S.t.msFirst) : open.has(n) ? ' ?' : ''}</option>`).join('');
 }
 $('msSel').onchange = (e) => { const n = +e.target.value; e.target.value = ''; if (n) location.hash === '#' + n ? goTo(n) : (location.hash = '#' + n); };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -511,6 +543,20 @@ function setLive(on) {
   if (on) { if (S.reading) stopRead(); S.hl = null; flyTo(wordPos(S.last), Math.max(cam.z, READ_Z)); pollDelay = 4000; schedulePoll(0); }
 }
 $('liveB').onclick = () => setLive(!S.live);
+
+// A gold word that fills an old milestone seat lands behind the newest word, so live polling can't see it:
+// every 30 s the overview is checked, and a filled seat's page is fetched again.
+async function refreshOverview() {
+  if (document.hidden || !S.ov) return;
+  try {
+    const r = await fetch('/api/overview').then((x) => x.json());
+    const filled = (S.ov.open || []).filter((m) => !(r.open || []).includes(m));
+    Object.assign(S.ov, { gold: r.gold, ms: r.ms, open: r.open, countries: r.countries });
+    for (const m of filled) { S.chunks.delete(pageOf(m)); flashes.set(m, performance.now()); }
+    if (filled.length) { renderMilestones(); dirty = true; }
+    renderCount();
+  } catch {}
+}
 
 // ───────── read mode: the sentence plays, word by word, with the site's music ─────────
 let readTimer = 0, readMusic = false;
@@ -637,6 +683,7 @@ async function start() {
   document.fonts.addEventListener?.('loadingdone', () => { S.chunks.forEach((ch) => ch.items && layoutChunk(ch)); dirty = true; });
   new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   schedulePoll();
+  setInterval(refreshOverview, 30000);
   requestAnimationFrame(frame);
 }
 start();

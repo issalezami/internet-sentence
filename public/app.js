@@ -1,6 +1,6 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
 import { audio, unlockAudio, startMusic, stopMusic, blip, fanfare, sparkle } from './music.js';
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -49,8 +49,10 @@ function setLang(lang) {
   MORE_KEYS.forEach((k, i) => (t[k] = more[i] ?? MORE_T.en[i]));
   const sent = SENT_T[S.lang] || SENT_T.en;
   SENT_KEYS.forEach((k, i) => (t[k] = sent[i] ?? SENT_T.en[i]));
+  const seat = SEAT_T[S.lang] || SEAT_T.en;
+  SEAT_KEYS.forEach((k, i) => (t[k] = seat[i] ?? SEAT_T.en[i]));
   // Keep "#1,003" in one piece inside right-to-left sentences (otherwise it shows as "1,003#").
-  for (const k of ['goalNext', 'msYou', 'imgLine']) t[k] = t[k].replace(/#\{([nm])\}/g, '\u2066#{$1}\u2069');
+  for (const k of ['goalNext', 'msYou', 'imgLine', 'msWaiting', 'msTake', 'msBecomes']) t[k] = t[k].replace(/#\{([nm])\}/g, '\u2066#{$1}\u2069');
   $('handleLabel').textContent = t.nameLabel;
   t.tiers = [t.tier1, t.tier2, t.tier3];
   t.notes = [t.note1, t.note2, t.note3];
@@ -119,7 +121,12 @@ function wordHtml(w, isNew) {
   return `<span class="${cls}" data-n="${w.number}"${focus}><span class="fl" aria-hidden="true">${flag(w.country)}</span>${esc(w.word)}</span> `;
 }
 function renderWords(newFrom = Infinity) {
-  $('words').innerHTML = S.words.map((w) => wordHtml(w, w.number >= newFrom)).join('');
+  const seats = S.stats?.open || [];
+  $('words').innerHTML = S.words.map((w, i) => {
+    const prev = i ? S.words[i - 1].number : 0;
+    const gap = seats.filter((m) => m > prev && m < w.number).map((m) => `<button type="button" class="w seat" data-seat="${m}">#${fmt(m)} ?</button> `).join('');
+    return gap + wordHtml(w, w.number >= newFrom);
+  }).join('');
   tip.refresh();
   renderGoal();
   $('nextNo').textContent = '#' + fmt(S.total + 1);
@@ -129,9 +136,9 @@ function renderWords(newFrom = Infinity) {
 }
 // ───────── the goal: one million words ─────────
 const GOAL = 1_000_000;
-const MILESTONES = [1, 1000, 10000, 100000, 1000000];
+const MILESTONES = [1, 100, 1000, 10000, 100000, 1000000];
 const MS = new Set(MILESTONES);
-const MS_LABEL = ['#1', '1K', '10K', '100K', '1M'];
+const MS_LABEL = ['#1', '100', '1K', '10K', '100K', '1M'];
 // The bar is logarithmic so every milestone is visible from day one; the percentage beside it is the real one.
 const logPos = (n) => Math.min(100, (Math.log10(Math.max(0, n) + 1) / 6) * 100);
 const latestNo = () => S.words.at(-1)?.number ?? S.total;
@@ -139,6 +146,13 @@ function pctText(total) {
   const p = (total / GOAL) * 100;
   if (p >= 1) return p.toFixed(p >= 10 ? 0 : 1) + '%';
   return new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 }).format(p) + '%';
+}
+// Milestone seats are gold only (the server enforces it); the earliest open one goes to the next gold word.
+const openSeat = () => S.stats?.open?.[0] || 0;
+function takeSeat() {
+  S.tier = 10; renderTiers();
+  $('addCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => $('word').focus({ preventScroll: true }), 500);
 }
 function renderGoal() {
   if (!S.t.goalTitle || !$('gCount')) return;
@@ -151,6 +165,9 @@ function renderGoal() {
   $('gMarks').innerHTML = MILESTONES.map((m, i) => `<div class="gmark${last >= m ? ' done' : ''}" style="left:${logPos(m)}%"><span>${MS_LABEL[i]}</span></div>`).join('');
   const next = MILESTONES.find((m) => m > last);
   $('gNext').textContent = next ? S.t.goalNext.replace('{n}', fmt(next - last)).replace('{m}', fmt(next)) : '';
+  const seat = openSeat();
+  $('gSeat').hidden = !seat;
+  if (seat) { $('gSeatText').textContent = S.t.msWaiting.replace('{m}', fmt(seat)); $('gSeatBtn').textContent = S.t.msTake.replace('{m}', fmt(seat)); }
 }
 
 // ───────── share as image ─────────
@@ -368,13 +385,15 @@ function renderTiers() {
     const price = p === 0 ? esc(t.free) : `<span dir="ltr">$${p}</span>`;
     return `<button type="button" class="tier ${p === 10 ? 'gold' : ''} ${p === 0 ? 'free' : ''}" data-tier="${p}" aria-pressed="${p === S.tier}" ${off ? 'disabled' : ''}><img class="ico i3d" src="/icons/${TIER_ICON[p]}.webp" width="160" height="160" alt=""><strong>${price}</strong><span>${esc(p === 0 ? t.tiers[0] : t.tiers[i])}</span></button>`;
   }).join('');
-  $('tierNote').textContent = S.tier === 0 ? t.freeNote : S.freeUsed && S.tier === 5 ? t.freeUsed : t.notes[TIER_LIST.indexOf(S.tier)];
+  $('tierNote').textContent = S.tier === 10 && openSeat() ? `🏆 ${t.msBecomes.replace('{m}', fmt(openSeat()))}` : S.tier === 0 ? t.freeNote : S.freeUsed && S.tier === 5 ? t.freeUsed : t.notes[TIER_LIST.indexOf(S.tier)];
   const label = S.tier === 0 ? esc(t.freeAdd) : `${esc(t.add)} \u2066$${S.tier}\u2069`;
   $('addBtn').innerHTML = S.busy ? '…' : `<img class="ico i3d" src="/icons/sparkles.webp" width="160" height="160" alt=""><span>${label}</span>`;
   $('tsBox').hidden = S.tier !== 0 || !S.cfg?.turnstileSiteKey;
   if (S.tier === 0) loadTurnstile();
   renderPreview();
 }
+$('words').addEventListener('click', (e) => { if (e.target.closest('.seat')) takeSeat(); });
+$('gSeatBtn').addEventListener('click', takeSeat);
 $('tiers').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tier]');
   if (!b || b.disabled) return;
@@ -403,6 +422,8 @@ function renderStats() {
   const s = S.stats;
   if (!s) return;
   renderGoal();
+  renderTiers();
+  if (S.words.length) renderWords();
   countTo($('sWords'), s.total_words);
   countTo($('sCountries'), s.countries);
   countTo($('sGold'), s.gold_words);
@@ -517,7 +538,13 @@ async function poll() {
   } catch {}
 }
 async function loadStats() {
-  try { S.stats = await fetch('/api/stats').then((x) => x.json()); renderStats(); } catch {}
+  try {
+    const before = (S.stats?.open || []).join();
+    S.stats = await fetch('/api/stats').then((x) => x.json());
+    renderStats();
+    // A gold word took an open milestone seat: it sits back in the sentence, so reload the latest words.
+    if (before && before !== (S.stats.open || []).join()) loadSentence();
+  } catch {}
 }
 
 // ───────── checkout (Paddle) ─────────
@@ -813,5 +840,6 @@ function setupMotion() {
   renderShare();
   schedulePoll();
   setInterval(() => { if (!document.hidden) loadStats(); }, 30000);
+  if (new URLSearchParams(location.search).get('gold')) setTimeout(takeSeat, 400);   // from an open seat on /sentence
   window.addEventListener('load', initPaddle);
 })();

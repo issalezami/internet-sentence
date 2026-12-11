@@ -64,6 +64,10 @@ h1 span{display:inline-block;margin-top:10px;background:var(--gold);color:var(--
 .w.ms{background:linear-gradient(90deg,#FFC93C,#FF7A7A,#5AA9FF,#3FD49A,#FFC93C);box-shadow:0 0 0 3px var(--ink),0 0 18px rgba(255,201,60,.55);background-size:300% 100%;color:#16140F;padding:0 8px;font-weight:700;animation:msShine 5s linear infinite;cursor:help}
 .w.ms::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:4px;background:url(/icons/trophy.webp) center/contain no-repeat;vertical-align:-.05em}
 @keyframes msShine{to{background-position:300% 0}}
+.gseat{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;border:3px dashed var(--gold);padding:12px 16px;background:color-mix(in srgb,var(--gold) 12%,transparent);font-weight:700}
+.gseat button{min-height:44px;padding:0 16px;border:3px solid var(--ink);background:var(--gold);color:#16140F;font-weight:700;cursor:pointer}
+.w.seat{border:3px dashed var(--gold);background:color-mix(in srgb,var(--gold) 30%,transparent);color:inherit;font:inherit;font-weight:700;padding:0 8px;cursor:pointer;animation:seatPulse 1.6s ease-in-out infinite}
+@keyframes seatPulse{50%{box-shadow:0 0 0 6px rgba(242,193,78,.35)}}
 /* ── links to the whole sentence ── */
 .allLink{color:var(--gold-t);text-decoration:none;font-weight:700}.allLink:hover{text-decoration:underline}
 .allBtn{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px;min-height:56px;padding:0 22px;border:3px solid var(--bg);background:var(--gold);color:#16140F;font-weight:700;font-size:18px;text-decoration:none;box-shadow:6px 6px 0 var(--red);font-family:'Space Grotesk',system-ui,sans-serif}
@@ -243,6 +247,7 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
       </div>
       <div class="gbar" dir="ltr" role="img" id="gBar"><div class="gfill" id="gFill"></div><div id="gMarks"></div></div>
       <p class="gnext" id="gNext"></p>
+      <div class="gseat" id="gSeat" hidden><img src="/icons/trophy.webp" width="44" height="44" alt=""><span id="gSeatText"></span><button type="button" id="gSeatBtn"></button></div>
     </section>
 
     <section class="sentence reveal" dir="ltr" id="sentenceBox">

@@ -199,3 +199,33 @@ export const SENT_T = {
   ko: ["문장 전체 보기", "문장 속 내 단어 보기", "문장 전체", "홈", "#번째 단어로 이동", "이동", "내 단어", "실시간 따라가기", "모든 국가", "읽기", "멈춤", "포스터 저장", "전체 보기", "확대", "축소", "스크롤로 확대 · 드래그로 이동", "두 손가락으로 확대 · 드래그로 이동", "그 단어는 아직 문장에 없어요", "{c}개국에서 온 {n}개 단어 — 전 세계가 함께 씀", "불러오는 중…", "기념 단어"],
   sw: ["Tazama sentensi nzima", "Tazama neno langu kwenye sentensi", "Sentensi nzima", "Nyumbani", "Nenda kwa neno #", "Nenda", "Neno langu", "Fuatilia moja kwa moja", "Nchi zote", "Soma", "Simama", "Hifadhi bango", "Tazama yote", "Kuza", "Punguza", "Sogeza gurudumu kukuza · buruta kusogea", "Bana kukuza · buruta kusogea", "Neno hilo bado halipo kwenye sentensi", "Maneno {n} kutoka nchi {c} — yameandikwa na dunia nzima", "Inapakia…", "Hatua muhimu"],
 };
+
+// Milestone seats are gold only: an open seat waits for the next gold word. {m} is the word number.
+export const SEAT_KEYS = ['msWaiting', 'msTake', 'msBecomes'];
+export const SEAT_T = {
+  en: ["Word #{m} is waiting for its writer — gold only ($10)", "Take word #{m}", "Your gold word will become word #{m}"],
+  ar: ["الكلمة #{m} تنتظر صاحبها — ذهبية فقط ($10)", "خذ الكلمة #{m}", "كلمتك الذهبية ستصبح الكلمة #{m}"],
+  es: ["La palabra #{m} espera a su autor — solo dorada ($10)", "Toma la palabra #{m}", "Tu palabra dorada será la palabra #{m}"],
+  fr: ["Le mot #{m} attend son auteur — doré uniquement ($10)", "Prenez le mot #{m}", "Votre mot doré deviendra le mot #{m}"],
+  pt: ["A palavra #{m} espera seu autor — só dourada ($10)", "Fique com a palavra #{m}", "Sua palavra dourada será a palavra #{m}"],
+  de: ["Wort #{m} wartet auf seinen Autor — nur in Gold ($10)", "Sichere dir Wort #{m}", "Dein goldenes Wort wird Wort #{m}"],
+  it: ["La parola #{m} aspetta il suo autore — solo d’oro ($10)", "Prendi la parola #{m}", "La tua parola d’oro diventerà la parola #{m}"],
+  ru: ["Слово #{m} ждёт своего автора — только золотое ($10)", "Займи слово #{m}", "Твоё золотое слово станет словом #{m}"],
+  uk: ["Слово #{m} чекає на автора — лише золоте ($10)", "Займи слово #{m}", "Твоє золоте слово стане словом #{m}"],
+  pl: ["Słowo #{m} czeka na autora — tylko złote ($10)", "Zajmij słowo #{m}", "Twoje złote słowo będzie słowem #{m}"],
+  nl: ["Woord #{m} wacht op zijn schrijver — alleen goud ($10)", "Neem woord #{m}", "Je gouden woord wordt woord #{m}"],
+  tr: ["#{m}. kelime sahibini bekliyor — sadece altın ($10)", "#{m}. kelimeyi al", "Altın kelimen #{m}. kelime olacak"],
+  fa: ["واژهٔ #{m} منتظر نویسنده‌اش است — فقط طلایی ($10)", "واژهٔ #{m} را بگیر", "واژهٔ طلایی تو واژهٔ #{m} می‌شود"],
+  ur: ["لفظ #{m} اپنے لکھنے والے کا منتظر ہے — صرف سنہری ($10)", "لفظ #{m} اپنا بنائیں", "آپ کا سنہری لفظ، لفظ #{m} بنے گا"],
+  hi: ["शब्द #{m} अपने लेखक का इंतज़ार कर रहा है — सिर्फ़ सुनहरा ($10)", "शब्द #{m} अपना बनाएँ", "आपका सुनहरा शब्द, शब्द #{m} बनेगा"],
+  bn: ["শব্দ #{m} তার লেখকের অপেক্ষায় — শুধু সোনালি ($10)", "শব্দ #{m} নিন", "আপনার সোনালি শব্দ হবে শব্দ #{m}"],
+  id: ["Kata #{m} menunggu penulisnya — hanya emas ($10)", "Ambil kata #{m}", "Kata emasmu akan menjadi kata #{m}"],
+  ms: ["Perkataan #{m} menunggu penulisnya — emas sahaja ($10)", "Ambil perkataan #{m}", "Perkataan emas anda akan menjadi perkataan #{m}"],
+  fil: ["Hinihintay ng salitang #{m} ang susulat nito — ginto lang ($10)", "Kunin ang salitang #{m}", "Ang ginto mong salita ay magiging salitang #{m}"],
+  vi: ["Từ #{m} đang chờ người viết — chỉ từ vàng ($10)", "Nhận từ #{m}", "Từ vàng của bạn sẽ là từ #{m}"],
+  th: ["คำที่ #{m} รอเจ้าของอยู่ — เฉพาะคำสีทอง ($10)", "จองคำที่ #{m}", "คำสีทองของคุณจะเป็นคำที่ #{m}"],
+  zh: ["第 #{m} 个词在等待它的作者 — 仅限金色（$10）", "拿下第 #{m} 个词", "你的金色词将成为第 #{m} 个词"],
+  ja: ["#{m} 語目が書き手を待っています — 金色のみ（$10）", "#{m} 語目を手に入れる", "あなたの金色の言葉が #{m} 語目になります"],
+  ko: ["#{m}번째 단어가 주인을 기다려요 — 금색만 ($10)", "#{m}번째 단어 차지하기", "당신의 금색 단어가 #{m}번째 단어가 돼요"],
+  sw: ["Neno #{m} linamsubiri mwandishi wake — dhahabu pekee ($10)", "Chukua neno #{m}", "Neno lako la dhahabu litakuwa neno #{m}"],
+};

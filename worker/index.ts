@@ -36,6 +36,18 @@ const REGIONS = new Set(
 const LANGS = new Set('en ar es fr pt de it ru uk pl nl tr fa ur hi bn id ms fil vi th zh ja ko sw'.split(' '));
 const WORD_COLS = 'number, word, tier, handle, country';
 
+// ───────────── milestone words: gold only ─────────────
+// Word numbers 1, 100, 1,000 … 1,000,000 can only be gold words ($10). When the count reaches one and
+// the next word isn't gold, that word skips ahead one number and the milestone seat stays reserved;
+// the next gold word bought takes the earliest open seat, so it lands back in its place in the sentence.
+// Both choices are made inside the INSERT statement itself, so two words arriving at once can't collide.
+const MILESTONES = [1, 100, 1000, 10000, 100000, 1000000];
+const SEQ = `COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'words'), 0)`;
+const OPEN_SEATS = `SELECT column1 AS m FROM (VALUES ${MILESTONES.map((m) => `(${m})`).join(',')})
+  WHERE column1 <= ${SEQ} AND NOT EXISTS (SELECT 1 FROM words AS taken WHERE taken.number = column1) ORDER BY column1`;
+const NEXT_PLAIN = `(CASE WHEN ${SEQ} + 1 IN (${MILESTONES.join(',')}) THEN ${SEQ} + 2 ELSE ${SEQ} + 1 END)`;
+const NEXT_GOLD = `COALESCE((${OPEN_SEATS} LIMIT 1), ${SEQ} + 1)`;
+
 // ───────────── helpers ─────────────
 class HttpError extends Error {
   constructor(public status: number, msg: string) { super(msg); }
@@ -114,8 +126,9 @@ async function finalizeOrder(env: Env, orderId: string, txnId: string) {
   await env.DB.batch([
     env.DB.prepare(`UPDATE orders SET status = 'completed', paddle_txn_id = ?2, completed_at = ?3 WHERE id = ?1 AND status <> 'completed'`).bind(orderId, txnId, t),
     env.DB.prepare(
-      `INSERT OR IGNORE INTO words (order_id, word, tier, handle, country, lang, created_at)
-       SELECT id, word, tier, handle, country, lang, ?2 FROM orders WHERE id = ?1`
+      `INSERT OR IGNORE INTO words (number, order_id, word, tier, handle, country, lang, created_at)
+       SELECT CASE WHEN tier = 10 THEN ${NEXT_GOLD} ELSE ${NEXT_PLAIN} END, id, word, tier, handle, country, lang, ?2
+       FROM orders WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM words WHERE order_id = ?1)`
     ).bind(orderId, t),
   ]);
   await refreshCaches(env);
@@ -142,7 +155,7 @@ async function newestWords(env: Env): Promise<WordRow[]> {
     .finally(() => { tailLoading = null; });
   return tailLoading;
 }
-function forgetNewestWords() { tail = null; statsMemo = null; }
+function forgetNewestWords() { tail = null; statsMemo = null; overviewMemo.clear(); }
 
 /** After a word is added or removed. KV's free plan allows 1,000 writes a day, so this must
  *  never fail a payment webhook: if the delete is refused, stats just refresh when they expire. */
@@ -161,12 +174,13 @@ async function stats(env: Env) {
   if (statsMemo && Date.now() - statsMemo.at < 10_000) return statsMemo.value;
   const cached = await env.CACHE.get('stats', 'json');
   if (cached) { statsMemo = { at: Date.now(), value: cached }; return cached; }
-  const [totals, top] = await env.DB.batch([
+  const [totals, top, open] = await env.DB.batch([
     env.DB.prepare(`SELECT COUNT(*) AS total_words, COUNT(DISTINCT country) AS countries,
                     SUM(CASE WHEN tier = 10 THEN 1 ELSE 0 END) AS gold_words FROM words WHERE hidden = 0`),
     env.DB.prepare(`SELECT country, COUNT(*) AS words FROM words WHERE hidden = 0 GROUP BY country ORDER BY words DESC LIMIT 6`),
+    env.DB.prepare(OPEN_SEATS),
   ]);
-  const out = { ...(totals.results[0] as object), topCountries: top.results };
+  const out = { ...(totals.results[0] as object), topCountries: top.results, open: (open.results as { m: number }[]).map((r) => r.m) };
   try { await env.CACHE.put('stats', JSON.stringify(out), { expirationTtl: 300 }); } catch (e) { console.warn('stats cache not saved', e); }
   statsMemo = { at: Date.now(), value: out };
   return out;
@@ -179,7 +193,6 @@ async function stats(env: Env) {
 // A full page never changes again (words are final), so it is kept in KV for good and in memory
 // for 5 minutes; hiding a word clears its page. Only the last, still-growing page is read from D1.
 const PAGE = 500;
-const MILESTONES = [1, 1000, 10000, 100000, 1000000];
 const chunkMemo = new Map<number, { at: number; words: unknown[] }>();
 async function sentenceChunk(env: Env, p: number) {
   const newest = (await newestWords(env)).at(-1)?.number ?? 0;
@@ -215,6 +228,7 @@ async function overview(env: Env, cc: string) {
   const q = [
     env.DB.prepare(`SELECT number FROM words WHERE hidden = 0 AND tier = 10 ORDER BY number LIMIT 50000`),
     env.DB.prepare(`SELECT number FROM words WHERE hidden = 0 AND number IN (${MILESTONES.join(',')}) ORDER BY number`),
+    env.DB.prepare(OPEN_SEATS),
   ];
   if (key !== '-') q.push(env.DB.prepare(`SELECT number FROM words WHERE hidden = 0 AND country = ?1 ORDER BY number LIMIT 50000`).bind(key));
   const [r, st] = await Promise.all([env.DB.batch(q), stats(env) as Promise<{ total_words?: number; countries?: number }>]);
@@ -225,7 +239,8 @@ async function overview(env: Env, cc: string) {
     countries: st.countries ?? 0,
     gold: num(r[0]),
     ms: num(r[1]),
-    ...(key !== '-' ? { cc: key, mine: num(r[2]) } : {}),
+    open: (r[2].results as { m: number }[]).map((x) => x.m),
+    ...(key !== '-' ? { cc: key, mine: num(r[3]) } : {}),
   };
   if (overviewMemo.size > 300) overviewMemo.clear();
   overviewMemo.set(key, { at: Date.now(), body });
@@ -388,7 +403,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const claim = await env.DB.prepare(`INSERT OR IGNORE INTO free_claims (device_hash, ip_hash, created_at) VALUES (?1, ?2, ?3)`).bind(devHash, ipHash, now()).run();
     if (!claim.meta.changes) throw new HttpError(409, 'free_used');
     const row = await env.DB.prepare(
-      `INSERT INTO words (order_id, word, tier, handle, country, lang, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING number`
+      `INSERT INTO words (number, order_id, word, tier, handle, country, lang, created_at) VALUES (${NEXT_PLAIN}, ?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING number`
     ).bind(`free_${randomId()}`, input.word, FREE_TIER, input.handle, input.country, input.lang, now()).first<{ number: number }>();
     await env.DB.prepare(`UPDATE free_claims SET word_number = ?1 WHERE device_hash = ?2`).bind(row!.number, devHash).run();
     await refreshCaches(env);
@@ -469,8 +484,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (event.event_type === 'adjustment.created' || event.event_type === 'adjustment.updated') {
       const adj = event.data as PaddleAdjustment;
       if ((adj.action === 'refund' || adj.action === 'chargeback') && adj.status === 'approved' && adj.transaction_id) {
-        await env.DB.prepare(`UPDATE words SET hidden = 1 WHERE order_id = (SELECT id FROM orders WHERE paddle_txn_id = ?1)`).bind(adj.transaction_id).run();
+        const gone = await env.DB.prepare(`UPDATE words SET hidden = 1 WHERE order_id = (SELECT id FROM orders WHERE paddle_txn_id = ?1) RETURNING number`).bind(adj.transaction_id).first<{ number: number }>();
         await refreshCaches(env);
+        if (gone) { await forgetChunk(env, gone.number); overviewMemo.clear(); }
         return json({ ok: true, removed: adj.transaction_id });
       }
       return json({ ignored: 'adjustment' });
