@@ -84,9 +84,14 @@ async function fullLoad(env: Env): Promise<State> {
   return { at: Date.now(), version, logFrom: version, log: [], words: new Map(), ...(await loadFigures(env)) };
 }
 
-/** After this instance wrote to the sentence: see the change at once. */
+/** After this instance wrote to the sentence: see the change at once, and (LIVE_PUSH=on) tell open pages. */
 export async function refreshCaches(env: Env) {
-  await current(env, true);
+  const s = await current(env, true);
+  if (env.LIVE_PUSH === 'on') {
+    try { await env.PRESENCE.get(env.PRESENCE.idFromName('global')).changed(s.version); }
+    catch (e) { console.warn('live push failed', e); }   // pages still poll
+  }
+  return s;
 }
 
 /** The number the next free or big word is likely to get (milestone seats are kept for gold words). */
@@ -107,8 +112,11 @@ export async function totalWords(env: Env) {
  * What changed after `since`: words now visible (new, restored, or a gold word landing in an earlier seat)
  * and numbers no longer visible. `reset` means the reader is too far behind and should load again.
  */
-export async function changesSince(env: Env, since: number, limit: number) {
-  const s = await current(env);
+export async function changesSince(env: Env, since: number, limit: number, want = 0) {
+  // `want`: a version the page was just told about (live push). If this instance has not seen it yet,
+  // look now instead of waiting for the next 2-second refresh. Once seen, others are served from memory.
+  let s = await current(env);
+  if (want > s.version) s = await current(env, true);
   const head = { version: s.version, total: s.total, next: nextNumber(s) };
   if (since >= s.version) return { ...head, words: [] as WordRow[], removed: [] as number[] };
   if (since < s.logFrom) return { ...head, reset: true, words: [] as WordRow[], removed: [] as number[] };

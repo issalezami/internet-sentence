@@ -18,6 +18,25 @@ export class Presence extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage() { /* clients don't talk; ignore */ }
+
+  // ── Live push (LIVE_PUSH=on) ──
+  // The Worker calls this after it writes to the sentence. Every open page gets {v: version} and fetches the
+  // change at once. Bursts are merged: at most one message every 500 ms, always ending on the newest version.
+  private lastSent = 0;
+  private pendingV = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  async changed(version: number) {
+    if (version <= this.pendingV) return;
+    this.pendingV = version;
+    const wait = this.lastSent + 500 - Date.now();
+    if (wait <= 0) return this.sendVersion();
+    if (!this.timer) this.timer = setTimeout(() => { this.timer = null; this.sendVersion(); }, wait);
+  }
+  private sendVersion() {
+    this.lastSent = Date.now();
+    const msg = JSON.stringify({ v: this.pendingV });
+    for (const ws of this.ctx.getWebSockets()) { try { ws.send(msg); } catch {} }
+  }
   async webSocketClose(ws: WebSocket) { try { ws.close(); } catch {} await this.soon(); }
   async webSocketError() { await this.soon(); }
   /** Broadcast within ~2 s, so a burst of joins becomes one message. */

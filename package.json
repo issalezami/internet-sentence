@@ -12,7 +12,8 @@
     "test:integration": "vitest run -c vitest.config.mts",
     "test:e2e": "playwright test",
     "test": "npm run test:unit && npm run test:integration",
-    "typecheck:tests": "tsc -p worker/tsconfig.test.json --noEmit"
+    "typecheck:tests": "tsc -p worker/tsconfig.test.json --noEmit",
+    "perf": "vitest run -c vitest.perf.config.mts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.11.3",

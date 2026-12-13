@@ -23,5 +23,6 @@ export interface Env {
   IP_SALT?: string;
   RL_WRITE?: RateLimit;   // per-address limit on writes (free word, gift, orders, admin login)
   RL_LOOKUP?: RateLimit;  // per-address limit on lookups (gift-link checks, search)
+  LIVE_PUSH?: string;   // Text, 'on' to push new versions to open pages over the online WebSocket (default off)
   FEED_TTL_MS?: string; // tests only: how stale an instance's copy of the sentence may be (default 2000)
 }

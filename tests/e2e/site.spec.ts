@@ -43,9 +43,15 @@ test('a free word lands, and another open page sees it live', async ({ browser }
   const errors = ownErrors(writer);
   await Promise.all([writer.waitForResponse((r) => r.url().includes('/api/config')), writer.goto('/?lang=en')]);
   await writer.fill('#word', 'sunrise');
+  await expect(watcher.locator('#onlineBar')).toBeVisible();   // the watcher's live socket is open
+  const t0 = Date.now();
   await writer.click('#addBtn');
   await expect(writer.locator('#words')).toContainText('sunrise', { timeout: 10_000 });
   await expect(watcher.locator('#words')).toContainText('sunrise', { timeout: 20_000 });
+  // Target: a new word visible on other open pages within 2 s (live push on).
+  const seenAfter = Date.now() - t0;
+  console.log(`word visible on the second page after ${seenAfter} ms`);
+  expect(seenAfter).toBeLessThan(2_500);
   // The count on the watcher comes from the server: one word, not two.
   await expect(watcher.locator('#gCount')).toHaveText('1');
   expect(errors).toEqual([]);

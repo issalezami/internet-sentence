@@ -1,5 +1,5 @@
 // Public routes: config, free word, the sentence, stats, pages, overview, search.
-import { changesSince, current, nextNumber, overview, sentenceChunk, stats } from '../cache';
+import { changesSince, current, nextNumber, overview, refreshCaches, sentenceChunk, stats } from '../cache';
 import { FREE_PER_IP_PER_DAY, FREE_TIER, WORD_COLS, visitorCountry } from '../config';
 import type { Env } from '../env';
 import { HttpError, json, now, randomId, sha256 } from '../http';
@@ -60,7 +60,7 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
     ]);
     if (!claim.meta.changes) throw new HttpError(409, 'free_used');
     const row = await env.DB.prepare(`SELECT number FROM words WHERE order_id = ?1`).bind(op).first<{ number: number }>();
-    const s = await current(env, true);
+    const s = await refreshCaches(env);
     return json({ number: row!.number, word: input.word, tier: FREE_TIER, country: input.country, total: s.total, version: s.version });
   }
 
@@ -68,7 +68,7 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 40, 1), 200);
     // Live updates: what changed after the version this page last saw.
     const since = url.searchParams.get('since');
-    if (since !== null) return json(await changesSince(env, Number(since) || 0, limit));
+    if (since !== null) return json(await changesSince(env, Number(since) || 0, limit, Number(url.searchParams.get('want')) || 0));
     const s = await current(env);
     // Pages still open on the old script poll with ?after=<last number>.
     const after = Number(url.searchParams.get('after')) || 0;

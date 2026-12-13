@@ -1,107 +1,74 @@
 # The Internet Sentence — جملة الإنترنت
 
-العالم كله يكتب جملة واحدة. الكلمة العادية مجانية (واحدة لكل جهاز)، والكبيرة $5 والذهبية $10. 25 لغة، وكل دول العالم، وأعلام، وموسيقى، ومشاركة على كل المنصات.
+العالم كله يكتب جملة واحدة: كل زائر يضيف كلمة.
 
-نفس أدوات مشروع **One Million Promises**: Cloudflare Worker واحد + D1 + KV + Cron + Paddle + GitHub.
+- الكلمة العادية مجانية، واحدة لكل جهاز.
+- الكلمة الكبيرة $5، والذهبية $10. الدفع مرة واحدة عبر Paddle.
+- الأرقام 1 و100 و1,000 و10,000 و100,000 و1,000,000 محجوزة لكلمات ذهبية مدفوعة.
+- الموقع بـ 25 لغة و6 ثيمات، وفيه صوت وبحث وخريطة ومشاركة.
+- لوحة إدارة، وشركاء، وروابط هدايا.
 
 ## البنية
 
 | الطبقة | الاختيار |
 |---|---|
-| الموقع | `public/` — صفحة واحدة (HTML + JS) فيها التصميم الكامل و25 لغة |
-| الخادم | **Cloudflare Worker** واحد (`worker/index.ts`) يقدّم الموقع والـ API تحت `/api/*` |
-| قاعدة البيانات | **Cloudflare D1** (`sentence-db`) — منشأة ومجهّزة في حسابك |
-| الكاش | **Cloudflare KV** (`sentence-cache`) — للإحصائيات |
-| مهمة دورية | Cron كل ساعة يقفل الطلبات غير المدفوعة الأقدم من يوم |
-| الدفع | **Paddle Billing** (Merchant of Record) — يدفع لحسابك في عُمان ويتكفل بالضرائب |
-| النشر | GitHub ← Cloudflare Workers Builds (كل push ينشر تلقائيًا) |
+| الموقع | `public/`: الصفحة الرئيسية (`app.js`)، الجملة الكاملة (`sentence.js`)، الإدارة (`admin.js`)، والترجمات (`i18n.js`) |
+| الخادم | Cloudflare Worker واحد. `worker/index.ts` يوجّه الطلبات إلى `worker/routes/*`، والمنطق في وحدات (الجدول أدناه) |
+| قاعدة البيانات | Cloudflare D1 (`sentence-db`)، والترحيلات في `worker/migrations` |
+| الكاش | ذاكرة كل نسخة من الخادم + KV لصفحات الجملة المكتملة، مخزّنة بحسب نسخة كل صفحة |
+| المباشر | Durable Object `Presence` (WebSocket): عدد المتواجدين، ومع `LIVE_PUSH=on` يدفع رقم النسخة الجديدة |
+| مهمة كل ساعة | إغلاق الطلبات غير المدفوعة، ومطابقة المدفوعات مع Paddle (عند وجود `PADDLE_API_KEY`)، وتطبيق سياسة الاحتفاظ |
+| الدفع | Paddle Billing (Merchant of Record) |
+| النشر | GitHub ← Cloudflare Workers Builds (الدفع إلى `main` ينشر تلقائياً) |
 
-## كيف يمشي الدفع
+### وحدات الخادم
 
-1. الزائر يكتب كلمته → `POST /api/orders` يفحص الكلمة ويحفظ طلبًا معلّقًا ويرجع `orderId` و`priceId` الصحيح للفئة.
-2. تفتح نافذة Paddle بالسعر من الكتالوج، ومعها `order_id`.
-3. Paddle يرسل `transaction.completed` إلى `/api/paddle/webhook` **موقّعًا** (HMAC-SHA256).
-4. الـ Worker يتحقق من التوقيع، ومن أن السعر المدفوع هو سعر فئة الطلب نفسه، ثم يكتب الكلمة ويعطيها رقمها.
-5. المتصفح يسأل `GET /api/orders/:id` كل ثانيتين حتى تظهر الكلمة، ثم يحتفل ويعرض أزرار المشاركة.
+| الملف | المسؤولية |
+|---|---|
+| `config.ts` | الأسعار والحدود والدول واللغات (مصدر واحد) |
+| `numbering.ts` | المقاعد الذهبية والرقم التالي، داخل SQL |
+| `moderation.ts` | قواعد الكلمة والاسم (NFC، الأحرف كما يراها الناس، الكلمات المسيئة، الروابط) |
+| `cache.ts` | النسخة، سجل التغييرات، الإجمالي من `country_counts`، صفحات الجملة، النظرة العامة |
+| `payments.ts` | توقيع Paddle، سجل الأحداث، الاسترداد والنزاعات، المطابقة |
+| `security.ts`, `turnstile.ts` | الأجهزة، التحقق البشري، حدود المعدل، جلسات الإدارة، سجل الإدارة، فحص الإعدادات |
+| `partners.ts` | الشركاء وروابط الهدايا |
+| `search.ts`, `share.ts`, `admin.ts`, `presence.ts` | البحث، روابط `/w/123`، أرقام الإدارة، المتواجدون والدفع المباشر |
 
-جرّبت محليًا: كلمة بـ $5 ← رقم 2؛ نفس الـ webhook مرتين ← نفس الرقم؛ محاولة دفع $2 لكلمة ذهبية ← مرفوضة؛ webhook بدون توقيع ← مرفوض.
+## الأوامر
+
+```bash
+npm ci                    # من نسخة نظيفة
+npm run typecheck         # أنواع الخادم
+npm test                  # اختبارات الوحدات + التكامل (Worker حقيقي + D1 محلية جديدة، بلا شبكة)
+npm run test:e2e          # اختبارات المتصفح على خادم محلي (يحتاج Chromium: npx playwright install chromium)
+npm run perf              # نموذج التكلفة: صفوف D1 وعمليات KV لكل 1,000 زيارة
+node scripts/check-i18n.mjs        # كل الترجمات بـ 25 لغة
+node scripts/check-migrations.mjs  # الترحيلات المطبّقة لم تتغير
+npm run dev               # تشغيل محلي
+```
+
+> ⚠️ لا تشغّل `npm run deploy` على الإنتاج. هو يطبّق الترحيلات البعيدة، وقاعدة الإنتاج طُبّقت عليها الترحيلات يدوياً. راجع `docs/OPERATIONS.md`.
+
+GitHub Actions (`.github/workflows/ci.yml`) يشغّل كل الفحوص على كل دفع، بلا أسرار وبلا نشر.
 
 ## الـ API
 
 | المسار | الوظيفة |
 |---|---|
-| `GET /api/config` | مفاتيح Paddle العامة ودولة الزائر |
-| `GET /api/sentence?limit=40` / `?after=N` | آخر الكلمات / الجديد بعد رقم N (التحديث الحي كل 4 ثوانٍ) |
-| `GET /api/stats` | العدادات، أكثر الدول، الكلمات الذهبية اليوم |
-| `POST /api/orders` | إنشاء طلب |
-| `GET /api/orders/:id` | حالة الطلب |
-| `POST /api/paddle/webhook` | من Paddle فقط (موقّع) |
-| `POST /api/admin/hide` | إخفاء كلمة مسيئة (بمفتاح `ADMIN_TOKEN`) |
-| `GET /w/:رقم` | رابط المشاركة لكل كلمة، مع صورة المعاينة |
-| `/terms` `/privacy` `/refund` | الصفحات القانونية التي يطلبها Paddle |
+| `GET /api/config` | الإعدادات العامة + دولة الزائر + هل استخدم كلمته المجانية |
+| `GET /api/sentence?limit=50` | آخر الكلمات + `total` + `version` + `next` |
+| `GET /api/sentence?since=V` | ما تغيّر بعد النسخة V: كلمات جديدة في أي مكان، و`removed`، و`reset` (`?after=N` باقٍ للصفحات القديمة) |
+| `GET /api/stats`, `/api/overview`, `/api/chunk/:p[?v=]`, `/api/search` | العدادات، الخريطة، صفحات الجملة (مخزّنة بنسختها)، البحث |
+| `POST /api/free` | كلمة مجانية (جهاز + Turnstile + حدود) |
+| `POST /api/orders` | طلب دفع (مع `checkoutKey` لمنع الطلب المزدوج) |
+| `GET /api/orders/:id` | `state`: pending / stuck / failed / completed / refunded / partially_refunded / disputed |
+| `POST /api/paddle/webhook` | من Paddle فقط (موقّع، ومسجّل في `payment_events`) |
+| `GET /api/invite/:code`, `POST /api/invite/redeem` | روابط الهدايا |
+| `POST /api/admin/login` / `logout`، و`GET /api/admin/*` | الإدارة (جلسة HttpOnly + CSRF) |
+| `GET /w/:رقم` | رابط مشاركة كلمة |
 
-إخفاء كلمة:
-```bash
-curl -X POST https://<موقعك>/api/admin/hide -H "Authorization: Bearer <ADMIN_TOKEN>" -d '{"number":12}'
-# للإرجاع: '{"number":12,"hidden":false}'
-```
+## مستندات
 
-## المتغيرات في Cloudflare (Settings → Variables and Secrets)
-
-**نص عادي (Text):**
-- `PADDLE_ENV` = `sandbox` للتجربة، `production` للإطلاق
-- `PADDLE_CLIENT_TOKEN` = من Paddle → Developer Tools → Authentication → Client-side token
-- `PADDLE_PRICE_5` و `PADDLE_PRICE_10` = معرّفات الأسعار (`pri_…`). الكلمة العادية مجانية، فلا سعر لها.
-- `TURNSTILE_SITE_KEY` (Text) و `TURNSTILE_SECRET` (Secret) = مفاتيح Cloudflare Turnstile للتحقق من أن صاحب الكلمة المجانية إنسان.
-- `SITE_URL` = رابط موقعك (اختياري، يأخذ الرابط الحالي إن تركته فارغًا)
-- `CONTACT_EMAIL` = إيميل التواصل الظاهر أسفل الموقع وفي الصفحات القانونية
-
-**سرّي (Secret):**
-- `PADDLE_WEBHOOK_SECRET` = من Paddle → Notifications → الـ webhook → Secret key
-- `ADMIN_TOKEN` = نص عشوائي طويل (لإخفاء الكلمات)
-- `IP_SALT` = نص عشوائي طويل
-
-## محليًا
-
-```bash
-npm install
-cp .dev.vars.example .dev.vars      # قيم تجريبية
-npm run db:local
-npm run dev                          # http://localhost:8787
-```
-
-## قبل الإطلاق
-- [ ] سياسة الكلمات: `isWordAllowed()` في `worker/index.ts`.
-- [ ] الكلمة رقم 1 هي `Once` باسمك من عُمان. لتغييرها: `UPDATE words SET word='…' WHERE number=1;`
-- [ ] أقل سعر $2 لأن رسوم Paddle (5% + 50 سنت) كانت تأكل نصف الدولار. Paddle يطلب التواصل معه للمنتجات الأقل من $10: اطلب سعرًا خاصًا.
-
-## الأيقونات ثلاثية الأبعاد
-من [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (Microsoft، رخصة MIT)، محفوظة في `public/icons/` بصيغة WebP.
-
-## Offensive-word filter
-
-Words and names are checked on the server (`worker/wordfilter.ts`) in every supported language. The lists are in
-`worker/blocklist.ts`, generated by `python3 scripts/build_blocklist.py` (needs `pip install wordfreq`) from:
-
-- the LDNOOBW "List of Dirty, Naughty, Obscene, and Otherwise Bad Words" (CC BY 4.0, in `scripts/blocklist/ldnoobw/`), and
-- `scripts/blocklist/extra.json`, our additions for languages the LDNOOBW lists miss (Russian in Cyrillic, Ukrainian,
-  Indonesian, Malay, Vietnamese, Bengali, Urdu, Swahili, more Arabic…).
-
-The build drops any entry that is an everyday word in another language (Spanish *con*, Swedish *hora*…), so the
-multilingual sentence doesn't block innocent words. Matching ignores case, accents, Arabic diacritics and tatweel,
-separators (f.u.c.k), look-alike digits (sh1t) and stretched letters (fuuuck). Anything that slips through can
-still be hidden with `POST /api/admin/hide`.
-
-## Search
-
-`GET /api/search?q=` finds words or names by prefix, one word by `#number`, or (with `cc=XX`) a country's newest
-words, each with the two words before and after. Needs the indexes in `worker/migrations/0004_search.sql`.
-
-## The whole sentence (`/sentence`)
-
-Every word, drawn on a canvas as the pages of a book (500 words a page) that you zoom and drag like a map.
-From far away a page is drawn as lines with the gold words lit up (`GET /api/overview`); a page's real words are
-fetched only when you zoom close to it (`GET /api/chunk/:p`). Full pages never change, so they're kept in KV for
-good (cleared when a word on them is hidden) and in the browser for 5 minutes; the last page grows live.
-`/sentence#1234` flies to word 1234 — share links (`/w/1234`) now land there. Also: a mini-map, milestone pins,
-"my word", follow-live, light up one country, read mode with the site's music, and a poster of the whole sentence.
+- `docs/OPERATIONS.md`: الأسرار والبيئات، الترحيلات، سياسة الاحتفاظ، النسخ الاحتياطي، وحماية الإدارة.
+- `docs/PERFORMANCE.md`: القياسات قبل وبعد، وخطة اختبار التحمّل، والخطط القادمة.
+- `CHANGELOG.md`: التغييرات، مع فصل إعادة الهيكلة عن تغييرات السلوك.

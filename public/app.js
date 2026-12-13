@@ -491,6 +491,7 @@ $('tiers').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tier]');
   if (!b || b.disabled) return;
   S.tier = Number(b.dataset.tier);
+  if (S.tier) loadPaddle().catch(() => {});   // warm up the checkout while the visitor types
   renderTiers();
 });
 $('word').addEventListener('input', (e) => { S.draft = e.target.value; renderPreview(); });
@@ -626,10 +627,10 @@ async function loadSentence(attempt = 0) {
 // sentence is quiet and stops entirely while the tab is hidden.
 const POLL_FAST = 4000, POLL_SLOW = 15000;
 let pollDelay = POLL_FAST, pollTimer = 0;
-function schedulePoll(ms = pollDelay) {
+function schedulePoll(ms = pollDelay, jitter = 600) {
   clearTimeout(pollTimer);
   if (document.hidden) return; // resumes on visibilitychange
-  pollTimer = setTimeout(async () => { await poll(); schedulePoll(); }, ms + Math.random() * 600);
+  pollTimer = setTimeout(async () => { await poll(); schedulePoll(); }, ms + Math.random() * jitter);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return clearTimeout(pollTimer);
@@ -639,7 +640,7 @@ document.addEventListener('visibilitychange', () => {
 });
 async function poll() {
   // Old servers (and a first load that failed) have no version: fall back to "after the last number".
-  const q = S.version !== undefined ? `since=${S.version}` : `after=${S.words.at(-1)?.number || 0}`;
+  const q = S.version !== undefined ? `since=${S.version}${S.want > S.version ? `&want=${S.want}` : ''}` : `after=${S.words.at(-1)?.number || 0}`;
   try {
     const r = await fetch(`/api/sentence?${q}&limit=50`).then((x) => x.json());
     if (r.reset) return loadSentence();          // too far behind: load the newest words again
@@ -689,6 +690,19 @@ function showBotError(code) {
 }
 function setBusy(b) { S.busy = b; $('addBtn').disabled = b; renderTiers(); }
 
+// Paddle's script (~100 KB) is loaded only when someone may pay: a paid tier chosen, or the add button
+// pressed on one. Free visitors never download it.
+let paddleLoading = null;
+function loadPaddle() {
+  if (window.Paddle) return Promise.resolve();
+  return (paddleLoading ??= new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
+    sc.onload = ok;
+    sc.onerror = () => { paddleLoading = null; fail(new Error('paddle')); };
+    document.head.appendChild(sc);
+  }));
+}
 function initPaddle() {
   if (S.paddleReady || !S.cfg?.paddleToken || !window.Paddle) return;
   window.Paddle.Environment.set(S.cfg.paddleEnv === 'production' ? 'production' : 'sandbox');
@@ -721,6 +735,7 @@ async function addWord() {
   if (handle === false) { $('handle').focus(); return showError('badHandle'); }
   if (S.invite) return addGiftWord(word, handle);
   if (S.tier === 0) return addFreeWord(word, handle);
+  try { await loadPaddle(); } catch {}
   initPaddle();
   if (!S.paddleReady) return showError('notReady');
   if (S.busy) return;                         // a checkout is already opening or open
@@ -924,7 +939,14 @@ function connectOnline() {
   online.ws = ws;
   ws.onmessage = (e) => {
     try {
-      const n = JSON.parse(e.data).online;
+      const msg = JSON.parse(e.data);
+      // Live push: the sentence has a new version. Fetch it soon; the random wait spreads a crowd of pages.
+      if (typeof msg.v === 'number' && (S.version === undefined || msg.v > S.version)) {
+        S.want = msg.v;
+        pollDelay = POLL_FAST;
+        schedulePoll(0, 500);
+      }
+      const n = msg.online;
       if (typeof n !== 'number') return;
       $('onlineBar').hidden = false;
       countTo($('onlineNo'), n);

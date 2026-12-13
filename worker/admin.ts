@@ -16,7 +16,7 @@ export async function adminSummary(env: Env) {
     env.DB.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(hidden = 0), 0) AS visible, COALESCE(SUM(hidden = 1), 0) AS hidden,
       COALESCE(SUM(hidden = 0 AND tier = 0), 0) AS free, COALESCE(SUM(hidden = 0 AND tier = 5), 0) AS big, COALESCE(SUM(hidden = 0 AND tier = 10), 0) AS gold,
       COALESCE(SUM(hidden = 0 AND order_id LIKE 'invite_%'), 0) AS gifted,
-      COUNT(DISTINCT CASE WHEN hidden = 0 AND country <> 'XX' THEN country END) AS countries, COALESCE(SUM(created_at >= ?1), 0) AS today,
+      (SELECT COUNT(*) FROM country_counts WHERE words > 0 AND country <> 'XX') AS countries, COALESCE(SUM(created_at >= ?1), 0) AS today,
       MAX(number) AS last FROM words`).bind(today),
     env.DB.prepare(`SELECT COUNT(*) AS orders, COALESCE(SUM(tier), 0) AS gross,
       COALESCE(SUM(refunded_at IS NOT NULL), 0) AS refunds, COALESCE(SUM(CASE WHEN refunded_at IS NOT NULL THEN tier ELSE 0 END), 0) AS refunded,
@@ -26,7 +26,8 @@ export async function adminSummary(env: Env) {
     env.DB.prepare(`SELECT substr(datetime(created_at, '+4 hours'), 1, 10) AS day, COUNT(*) AS words FROM words WHERE created_at >= ?1 GROUP BY day`).bind(from),
     env.DB.prepare(`SELECT substr(datetime(completed_at, '+4 hours'), 1, 10) AS day, COALESCE(SUM(tier), 0) AS usd FROM orders
       WHERE ${PAID} AND refunded_at IS NULL AND completed_at >= ?1 GROUP BY day`).bind(from),
-    env.DB.prepare(`SELECT country, COUNT(*) AS n FROM words WHERE hidden = 0 GROUP BY country ORDER BY n DESC LIMIT 10`),
+    // From the counters (about 250 rows), not a scan of every word.
+    env.DB.prepare(`SELECT country, words AS n FROM country_counts WHERE words > 0 ORDER BY words DESC LIMIT 10`),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM orders WHERE status <> 'completed' AND paddle_txn_id IS NULL AND created_at >= ?1`).bind(omanDayStart(6)),
     // Payments that need a person: a second charge for one word (refund it in Paddle), disputes, partial refunds.
     env.DB.prepare(`SELECT

@@ -1,5 +1,5 @@
 // Public routes for partner visits and gift links.
-import { current } from '../cache';
+import { refreshCaches } from '../cache';
 import { visitorCountry } from '../config';
 import type { Env } from '../env';
 import { HttpError, json, now, randomId } from '../http';
@@ -54,7 +54,7 @@ export async function partnerRoutes(req: Request, env: Env, url: URL, path: stri
     const row = await env.DB.prepare(`SELECT w.number FROM words AS w JOIN invites AS i ON i.code = ?1 AND i.op_id = ?2 WHERE w.order_id = ?3`)
       .bind(code, op, orderId).first<{ number: number }>();
     if (!row) throw new HttpError(410, (await inviteProblem(env, code)) ?? 'invite_used');
-    const s = await current(env, true);
+    const s = await refreshCaches(env);
     return json({ number: row.number, word: input.word, tier: 10, country: input.country, total: s.total, version: s.version });
   }
   return null;
