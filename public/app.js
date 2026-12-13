@@ -765,7 +765,7 @@ function loadTurnstile() {
     document.head.appendChild(sc);
   }).then(() => {
     const opts = {
-      sitekey: key, appearance: 'interaction-only', theme: ['paper', 'desert', 'rose'].includes(theme()) ? 'light' : 'dark',
+      sitekey: key, action: 'add_word', appearance: 'interaction-only', theme: ['paper', 'desert', 'rose'].includes(theme()) ? 'light' : 'dark',
       callback: (tok) => { ts.token = tok; ts.err = null; tsDone(tok); },
       'expired-callback': () => (ts.token = null),
       'error-callback': (code) => { ts.token = null; ts.err = String(code || 'error'); tsDone(null); },

@@ -6,11 +6,12 @@ import { HttpError, json, now, randomId } from '../http';
 import { parseWordInput } from '../moderation';
 import { NEXT_PLAIN } from '../numbering';
 import { cleanInvite, inviteProblem, parseRef } from '../partners';
-import { requireHuman } from '../security';
+import { limit, requireHuman } from '../security';
 
 export async function partnerRoutes(req: Request, env: Env, url: URL, path: string, method: string): Promise<Response | null> {
   // A browser arrived through a partner's share link (sent once per browser).
   if (method === 'POST' && path === '/hit') {
+    await limit(env.RL_WRITE, `hit:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
     const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
     const ref = parseRef(body.ref);
     if (ref) await env.DB.prepare(`UPDATE partners SET visits = visits + 1 WHERE slug = ?1`).bind(ref).run();
@@ -20,6 +21,7 @@ export async function partnerRoutes(req: Request, env: Env, url: URL, path: stri
   // Gift link: can this code still be used?
   const giftCheck = /^\/invite\/([A-Za-z0-9-]{1,24})$/.exec(path);
   if (method === 'GET' && giftCheck) {
+    await limit(env.RL_LOOKUP, `invite:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
     const code = cleanInvite(giftCheck[1]);
     const problem = await inviteProblem(env, code);
     if (problem) throw new HttpError(problem === 'invite_invalid' ? 404 : 410, problem);
@@ -29,6 +31,7 @@ export async function partnerRoutes(req: Request, env: Env, url: URL, path: stri
 
   // Gift link: one free gold word. Takes the next ordinary place: milestone seats stay for paid gold words.
   if (method === 'POST' && path === '/invite/redeem') {
+    await limit(env.RL_WRITE, `redeem:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
     const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;

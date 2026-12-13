@@ -21,5 +21,7 @@ export interface Env {
   ADMIN_TOKEN?: string;
   ADMIN_PAGE_PASSWORD?: string; // Secret: the /admin password (used instead of ADMIN_TOKEN when set)
   IP_SALT?: string;
+  RL_WRITE?: RateLimit;   // per-address limit on writes (free word, gift, orders, admin login)
+  RL_LOOKUP?: RateLimit;  // per-address limit on lookups (gift-link checks, search)
   FEED_TTL_MS?: string; // tests only: how stale an instance's copy of the sentence may be (default 2000)
 }

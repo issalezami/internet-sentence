@@ -7,7 +7,7 @@ import { parseWordInput } from '../moderation';
 import { NEXT_PLAIN } from '../numbering';
 import { REF_SQL, parseRef } from '../partners';
 import { search } from '../search';
-import { deviceCookie, deviceHash, freeUsed, readDevice, requireHuman } from '../security';
+import { deviceCookie, deviceHash, freeUsed, limit, readDevice, requireHuman } from '../security';
 
 export async function wordRoutes(req: Request, env: Env, url: URL, path: string, method: string): Promise<Response | null> {
   if (method === 'GET' && path === '/online') {
@@ -30,6 +30,7 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
   }
   // A free normal word: one per device, a few per network per day, and a human check.
   if (method === 'POST' && path === '/free') {
+    await limit(env.RL_WRITE, `free:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
     const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -83,6 +84,14 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
     return json({ words: s.newest.slice(-limit), total: s.total, version: s.version, next: nextNumber(s) });
   }
 
+  // Content-Security-Policy-Report-Only (public/_headers): what the policy would have blocked, for the logs.
+  if (method === 'POST' && path === '/csp-report') {
+    await limit(env.RL_LOOKUP, `csp:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
+    const text = (await req.text()).slice(0, 4000);
+    console.warn('csp-report', text);
+    return new Response(null, { status: 204 });
+  }
+
   if (method === 'GET' && path === '/stats') return json(await stats(env));
 
   const ch = path.match(/^\/chunk\/(\d{1,6})$/);
@@ -99,6 +108,7 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
     return json(await overview(env, (url.searchParams.get('cc') ?? '').toUpperCase()));
   }
   if (method === 'GET' && path === '/search') {
+    await limit(env.RL_LOOKUP, `search:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
     return json(await search(env, url.searchParams.get('q') ?? '', (url.searchParams.get('cc') ?? '').toUpperCase()));
   }
   return null;

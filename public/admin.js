@@ -1,16 +1,18 @@
-// Admin dashboard. The password is kept only for this browser tab (sessionStorage) and sent with each request.
+// Admin dashboard. The password is sent once to log in; the server answers with an HttpOnly session cookie
+// (2 hours, page scripts cannot read it) and a CSRF token that goes with every change. The password is never stored.
 const $ = (id) => document.getElementById(id);
-const KEY = 'adminToken';
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const usd = (n) => { const v = Number(n || 0); return '$' + v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); };
 const flag = (cc) => (cc === 'XX' ? '🌍' : cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '');
 const country = (() => { try { const d = new Intl.DisplayNames(['ar'], { type: 'region' }); return (cc) => (cc === 'XX' ? 'غير معروفة' : d.of(cc) || cc); } catch { return (cc) => cc; } })();
 
-let token = sessionStorage.getItem(KEY) || '';
+let csrf = '';
 let lastNumber = null, query = '';
 
 async function api(path, opts = {}) {
-  const r = await fetch('/api' + path, { ...opts, headers: { ...(opts.headers || {}), authorization: 'Bearer ' + token, 'content-type': 'application/json' } });
+  const write = opts.method && opts.method !== 'GET';
+  if (write && !csrf) csrf = (await api('/admin/csrf')).csrf;   // e.g. the dashboard opened in a new tab
+  const r = await fetch('/api' + path, { ...opts, credentials: 'same-origin', headers: { ...(opts.headers || {}), ...(write ? { 'x-csrf': csrf } : {}), 'content-type': 'application/json' } });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(body.error || String(r.status)); e.status = r.status; throw e; }
   return body;
@@ -23,22 +25,57 @@ function showLogin(msg = '') {
 function loginMessage(e) {
   if (e.status === 429) return 'محاولات خاطئة كثيرة. انتظر 15 دقيقة ثم حاول.';
   if (e.message === 'admin_not_configured') return 'لم تُضبط كلمة مرور قوية بعد: ضع ADMIN_PAGE_PASSWORD (12 حرفاً على الأقل) في Cloudflare.';
+  if (e.message === 'session_expired') return 'انتهت الجلسة (ساعتان). سجّل الدخول من جديد.';
   if (e.status === 401) return 'كلمة المرور غير صحيحة.';
   return 'تعذّر الاتصال. حاول مرة أخرى.';
 }
 
 $('loginForm').onsubmit = async (ev) => {
   ev.preventDefault();
-  token = $('pw').value.trim();
-  try { await load(); sessionStorage.setItem(KEY, token); }
-  catch (e) { token = ''; showLogin(loginMessage(e)); }
+  const password = $('pw').value.trim();
+  $('pw').value = '';
+  try {
+    const r = await fetch('/api/admin/login', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(body.error || String(r.status)); e.status = r.status; throw e; }
+    csrf = body.csrf;
+    await load();
+  } catch (e) { csrf = ''; showLogin(loginMessage(e)); }
 };
-$('logout').onclick = () => { sessionStorage.removeItem(KEY); token = ''; showLogin(); };
+$('logout').onclick = async () => { try { await api('/admin/logout', { method: 'POST' }); } catch {} csrf = ''; showLogin(); };
 $('refresh').onclick = () => load().catch(handle);
 $('searchForm').onsubmit = (ev) => { ev.preventDefault(); query = $('q').value.trim(); loadWords(true).catch(handle); };
 $('more').onclick = () => loadWords(false).catch(handle);
 
-function handle(e) { if (e.status === 401 || e.status === 429) { sessionStorage.removeItem(KEY); showLogin(loginMessage(e)); } else alert('حدث خطأ: ' + e.message); }
+function handle(e) { if (e.status === 401 || e.status === 429) { csrf = ''; showLogin(loginMessage(e)); } else alert('حدث خطأ: ' + e.message); }
+
+// What needs a person: payment problems from the summary, settings from /admin/health, and the latest admin actions.
+async function renderAlerts(p = {}) {
+  const items = [];
+  if (p.duplicatePayments) items.push(`${fmt(p.duplicatePayments)} دفع مكرر لكلمة واحدة — استرده من Paddle (بحث برقم العملية في سجل الأحداث).`);
+  if (p.disputed) items.push(`${fmt(p.disputed)} نزاع بنكي — الكلمة موقوفة حتى يُحسم.`);
+  if (p.partiallyRefunded) items.push(`${fmt(p.partiallyRefunded)} استرداد جزئي — الكلمة باقية.`);
+  if (p.unmatched) items.push(`${fmt(p.unmatched)} حدث من Paddle لم يطابق أي طلب — راجع سجلات Worker.`);
+  try {
+    const h = await api('/admin/health');
+    for (const c of h.checks.filter((c) => !c.ok)) items.push(`إعداد ${c.key}: ${c.note}`);
+  } catch {}
+  const box = $('alerts');
+  box.hidden = !items.length;
+  box.replaceChildren();
+  if (items.length) {
+    const ul = document.createElement('ul');
+    for (const t of items) { const li = document.createElement('li'); li.textContent = t; ul.append(li); }
+    box.append(ul);
+  }
+  try {
+    const a = await api('/admin/audit');
+    const last = document.createElement('p');
+    last.className = 'audit';
+    last.textContent = 'آخر إجراءات الإدارة: ' + (a.entries.slice(0, 5).map((e) => `${e.action}${e.target ? ' ' + e.target : ''} (${e.at.slice(0, 16).replace('T', ' ')})`).join(' · ') || '—');
+    box.append(last); box.hidden = false;
+  } catch {}
+}
 
 async function load() {
   const s = await api('/admin/summary');
@@ -79,6 +116,7 @@ function renderSummary(s) {
     card('مبيعات اليوم', usd(m.today)),
     card('دفع لم يكتمل', fmt(s.abandoned7d), 'آخر 7 أيام'),
   );
+  renderAlerts(s.payments);
   chart($('chartWords'), s.days, 'words', fmt, '');
   chart($('chartUsd'), s.days, 'usd', usd, 'usd');
 
@@ -153,8 +191,8 @@ function row(w) {
   return tr;
 }
 
-if (token) load().catch((e) => { token = ''; sessionStorage.removeItem(KEY); showLogin(e.status === 401 ? '' : loginMessage(e)); });
-else showLogin();
+// A session from earlier in the last 2 hours still works after a reload.
+load().catch((e) => showLogin(e.status === 401 ? '' : loginMessage(e)));
 
 // ───────── partners (influencers): share link /?ref=slug, gift links /?invite=CODE ─────────
 const SITE = location.origin;

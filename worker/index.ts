@@ -2,7 +2,7 @@
 // Database: D1 (sentence-db). Cache: KV (sentence-cache). Payments: Paddle Billing.
 
 import type { Env } from './env';
-import { HttpError, json } from './http';
+import { HttpError, json, randomId } from './http';
 import { sharePage } from './share';
 import { reconcile } from './payments';
 import { wordRoutes } from './routes/words';
@@ -12,6 +12,18 @@ import { adminRoutes } from './routes/admin';
 
 export type { Env } from './env';
 export { Presence } from './presence';
+
+// What we keep and for how long (docs/OPERATIONS.md). Network hashes only serve short rate limits.
+async function retention(env: Env) {
+  const ago = (days: number) => new Date(Date.now() - days * 86400_000).toISOString();
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM word_changes WHERE at < ?1`).bind(ago(30)),
+    env.DB.prepare(`UPDATE free_claims SET ip_hash = '' WHERE ip_hash <> '' AND created_at < ?1`).bind(ago(7)),
+    env.DB.prepare(`UPDATE orders SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND created_at < ?1`).bind(ago(30)),
+    env.DB.prepare(`DELETE FROM admin_sessions WHERE expires_at < ?1`).bind(ago(7)),
+    env.DB.prepare(`DELETE FROM admin_audit WHERE at < ?1`).bind(ago(365)),
+  ]);
+}
 
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
@@ -33,8 +45,10 @@ export default {
       return env.ASSETS.fetch(req);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message, ...(e.codes ? { codes: e.codes } : {}) }, e.status);
-      console.error(e);
-      return json({ error: 'server', detail: String((e as Error)?.message ?? e).slice(0, 160) }, 500);
+      // The reply says only "server" and a trace id; the details go to the Worker's logs under that id.
+      const trace = randomId().slice(0, 16);
+      console.error(JSON.stringify({ trace, path: url.pathname, error: String((e as Error)?.stack ?? e).slice(0, 2000) }));
+      return json({ error: 'server', trace }, 500, { 'x-trace-id': trace });
     }
   },
 
@@ -45,6 +59,6 @@ export default {
     // The change log only serves readers a few minutes behind; a month is plenty.
     // Missed webhooks: ask Paddle for paid orders still waiting here (only with PADDLE_API_KEY set).
     try { console.log('reconcile', JSON.stringify(await reconcile(env))); } catch (e) { console.error('reconcile failed', e); }
-    await env.DB.prepare(`DELETE FROM word_changes WHERE at < ?1`).bind(new Date(Date.now() - 30 * 86400_000).toISOString()).run();
+    await retention(env);
   },
 } satisfies ExportedHandler<Env>;

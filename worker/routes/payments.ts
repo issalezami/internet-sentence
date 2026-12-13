@@ -6,10 +6,12 @@ import { HttpError, json, now, randomId, sha256 } from '../http';
 import { parseWordInput } from '../moderation';
 import { REF_SQL, parseRef } from '../partners';
 import { handlePaddleEvent, priceFor, verifyPaddle } from '../payments';
+import { limit } from '../security';
 
 export async function paymentRoutes(req: Request, env: Env, url: URL, path: string, method: string): Promise<Response | null> {
   // Checkout step 1: save a pending order; the browser then opens Paddle with that order id.
   if (method === 'POST' && path === '/orders') {
+    await limit(env.RL_WRITE, `orders:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
     const raw = await req.json().catch(() => null);
