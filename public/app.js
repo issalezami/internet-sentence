@@ -1,6 +1,6 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
 import { audio, unlockAudio, startMusic, stopMusic, blip, fanfare, sparkle } from './music.js';
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T, GIFT_KEYS, GIFT_T, BOT_BLOCKED } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T, GIFT_KEYS, GIFT_T, BOT_BLOCKED, ORDER_KEYS, ORDER_T } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -53,6 +53,8 @@ function setLang(lang) {
   const seat = SEAT_T[S.lang] || SEAT_T.en;
   SEAT_KEYS.forEach((k, i) => (t[k] = seat[i] ?? SEAT_T.en[i]));
   t.botBlocked = BOT_BLOCKED[S.lang] || BOT_BLOCKED.en;
+  const ord = ORDER_T[S.lang] || ORDER_T.en;
+  ORDER_KEYS.forEach((k, i) => (t[k] = ord[i] ?? ORDER_T.en[i]));
   const gift = GIFT_T[S.lang] || GIFT_T.en;
   GIFT_KEYS.forEach((k, i) => (t[k] = gift[i] ?? GIFT_T.en[i]));
   // Keep "#1,003" in one piece inside right-to-left sentences (otherwise it shows as "1,003#").
@@ -670,7 +672,11 @@ function initPaddle() {
   window.Paddle.Initialize({
     token: S.cfg.paddleToken,
     eventCallback: (ev) => {
-      if (ev.name === 'checkout.completed') { window.Paddle.Checkout.close(); waitForWord(); }
+      if (ev.name === 'checkout.completed') {
+        // Paid: kept until the word lands, so a reload or a closed tab can pick the order up again.
+        store.set('pendingOrder', JSON.stringify({ id: S.orderId, at: Date.now() }));
+        window.Paddle.Checkout.close(); waitForWord();
+      }
       if (ev.name === 'checkout.closed' && S.busy && !S.waiting) setBusy(false);
     },
   });
@@ -693,11 +699,12 @@ async function addWord() {
   if (S.tier === 0) return addFreeWord(word, handle);
   initPaddle();
   if (!S.paddleReady) return showError('notReady');
+  if (S.busy) return;                         // a checkout is already opening or open
   setBusy(true);
   try {
     const res = await fetch('/api/orders', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ word, tier: S.tier, lang: S.lang, handle, ref: currentRef() }),
+      body: JSON.stringify({ word, tier: S.tier, lang: S.lang, handle, ref: currentRef(), checkoutKey: checkoutKey(word, S.tier) }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -803,17 +810,67 @@ async function addFreeWord(word, handle) {
   } catch { setBusy(false); showError('payError'); }
 }
 
-async function waitForWord() {
+// One key per draft (word + tier): a double click, a second try or a reload reuses the same order.
+function checkoutKey(word, tier) {
+  const draft = `${tier}:${word}`;
+  let saved = null;
+  try { saved = JSON.parse(store.get('checkoutKey') || 'null'); } catch {}
+  if (saved?.draft === draft) return saved.key;
+  const key = 'k_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+  store.set('checkoutKey', JSON.stringify({ draft, key }));
+  return key;
+}
+function forgetPendingOrder() { store.set('pendingOrder', ''); store.set('checkoutKey', ''); }
+
+/** After payment, Paddle tells our server by webhook. We wait for the word to exist (usually 1–5 s). */
+async function waitForWord(tries = 30) {
+  if (!S.orderId) return;
   S.waiting = true;
-  $('err').hidden = false;
-  $('err').textContent = S.t.confirming;
-  for (let i = 0; i < 30; i++) {
+  showStatus(S.t.confirming);
+  for (let i = 0; i < tries; i++) {
     const res = await fetch(`/api/orders/${S.orderId}`).catch(() => null);
-    if (res?.status === 200) return wordLanded(await res.json());
+    const d = res ? await res.json().catch(() => null) : null;
+    if (res?.status === 200 && d) {
+      forgetPendingOrder();
+      S.waiting = false; setBusy(false);
+      if (d.state === 'refunded') return showStatus(S.t.orderRefunded);
+      if (d.state === 'disputed') return showStatus(S.t.orderDisputed);
+      return wordLanded(d);
+    }
+    if (d?.state === 'failed') { forgetPendingOrder(); S.waiting = false; setBusy(false); return showStatus(S.t.orderFailed); }
+    if (d?.state === 'stuck') break;
     await new Promise((r) => setTimeout(r, 2000));
   }
   S.waiting = false; setBusy(false);
-  $('err').textContent = S.t.stillPending;
+  showStatus(S.t.stillPending, true);
+}
+/** A status line under the add button; with `check`, a button to ask the server again. */
+function showStatus(text, check = false) {
+  const el = $('err');
+  el.hidden = false;
+  el.textContent = text + ' ';
+  if (check) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'linkbtn'; b.textContent = S.t.checkStatus;
+    b.onclick = () => waitForWord(5);
+    el.append(b);
+  }
+}
+/** A payment started before a reload or on another visit: finish it here. */
+async function resumeOrder() {
+  let p = null;
+  try { p = JSON.parse(store.get('pendingOrder') || 'null'); } catch {}
+  if (!p?.id || !/^[0-9a-f]{32}$/.test(p.id) || Date.now() - p.at > 3 * 86400_000) return;
+  const res = await fetch(`/api/orders/${p.id}`).catch(() => null);
+  const d = res ? await res.json().catch(() => null) : null;
+  if (!d) return;
+  S.orderId = p.id;
+  if (res.status === 200) {
+    if (S.mine?.number === d.number) return forgetPendingOrder();
+    return waitForWord(1);
+  }
+  if (d.state === 'failed') return forgetPendingOrder();   // never paid: nothing to show
+  showStatus(d.state === 'stuck' ? S.t.orderStuck : S.t.resumeNote, true);
 }
 
 function celebrate() {
@@ -963,6 +1020,7 @@ function setupMotion() {
   renderTiers();
   if (S.giftBad) showError('giftBad');
   await Promise.allSettled([loadSentence(), loadStats(), checkMine()]);
+  resumeOrder();
   renderShare();
   schedulePoll();
   setInterval(() => { if (!document.hidden) loadStats(); }, 30000);

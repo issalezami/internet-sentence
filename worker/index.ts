@@ -4,6 +4,7 @@
 import type { Env } from './env';
 import { HttpError, json } from './http';
 import { sharePage } from './share';
+import { reconcile } from './payments';
 import { wordRoutes } from './routes/words';
 import { partnerRoutes } from './routes/partners';
 import { paymentRoutes } from './routes/payments';
@@ -42,6 +43,8 @@ export default {
     const cutoff = new Date(Date.now() - 24 * 3600_000).toISOString();
     await env.DB.prepare(`UPDATE orders SET status = 'failed' WHERE status = 'created' AND created_at < ?1`).bind(cutoff).run();
     // The change log only serves readers a few minutes behind; a month is plenty.
+    // Missed webhooks: ask Paddle for paid orders still waiting here (only with PADDLE_API_KEY set).
+    try { console.log('reconcile', JSON.stringify(await reconcile(env))); } catch (e) { console.error('reconcile failed', e); }
     await env.DB.prepare(`DELETE FROM word_changes WHERE at < ?1`).bind(new Date(Date.now() - 30 * 86400_000).toISOString()).run();
   },
 } satisfies ExportedHandler<Env>;

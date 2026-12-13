@@ -12,7 +12,7 @@ export async function adminSummary(env: Env) {
   const today = omanDayStart(), from = omanDayStart(13);
   // Paid = completed with a Paddle transaction. A word's tier is also its list price in USD (5 or 10).
   const PAID = `status = 'completed' AND paddle_txn_id IS NOT NULL`;
-  const [w, m, days, sales, countries, pending] = await env.DB.batch([
+  const [w, m, days, sales, countries, pending, pay] = await env.DB.batch([
     env.DB.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(hidden = 0), 0) AS visible, COALESCE(SUM(hidden = 1), 0) AS hidden,
       COALESCE(SUM(hidden = 0 AND tier = 0), 0) AS free, COALESCE(SUM(hidden = 0 AND tier = 5), 0) AS big, COALESCE(SUM(hidden = 0 AND tier = 10), 0) AS gold,
       COALESCE(SUM(hidden = 0 AND order_id LIKE 'invite_%'), 0) AS gifted,
@@ -28,6 +28,13 @@ export async function adminSummary(env: Env) {
       WHERE ${PAID} AND refunded_at IS NULL AND completed_at >= ?1 GROUP BY day`).bind(from),
     env.DB.prepare(`SELECT country, COUNT(*) AS n FROM words WHERE hidden = 0 GROUP BY country ORDER BY n DESC LIMIT 10`),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM orders WHERE status <> 'completed' AND paddle_txn_id IS NULL AND created_at >= ?1`).bind(omanDayStart(6)),
+    // Payments that need a person: a second charge for one word (refund it in Paddle), disputes, partial refunds.
+    env.DB.prepare(`SELECT
+        (SELECT COUNT(*) FROM payment_events WHERE result = 'duplicate_payment') AS duplicatePayments,
+        (SELECT COUNT(*) FROM payment_events WHERE result IN ('unknown_order', 'no_order', 'mismatch')) AS unmatched,
+        (SELECT COUNT(*) FROM orders WHERE money_state = 'disputed') AS disputed,
+        (SELECT COUNT(*) FROM orders WHERE money_state = 'partially_refunded') AS partiallyRefunded,
+        (SELECT MAX(received_at) FROM payment_events) AS lastEventAt`),
   ]);
   const money = m.results[0] as Record<string, number>;
   const net = money.gross - money.refunded;
@@ -43,6 +50,7 @@ export async function adminSummary(env: Env) {
     days: [...byDay].map(([day, v]) => ({ day, ...v })),
     countries: countries.results,
     abandoned7d: (pending.results[0] as { n: number }).n,
+    payments: pay.results[0],
     paddleEnv: env.PADDLE_ENV === 'production' ? 'production' : 'sandbox',
   };
 }

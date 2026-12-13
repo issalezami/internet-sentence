@@ -17,6 +17,7 @@ export interface Env {
   PADDLE_PRICE_10?: string;
   // Secrets (Cloudflare → Settings → Variables → type Secret).
   PADDLE_WEBHOOK_SECRET?: string;
+  PADDLE_API_KEY?: string; // Secret, optional: read-only Paddle API key for the hourly reconciliation
   ADMIN_TOKEN?: string;
   ADMIN_PAGE_PASSWORD?: string; // Secret: the /admin password (used instead of ADMIN_TOKEN when set)
   IP_SALT?: string;
