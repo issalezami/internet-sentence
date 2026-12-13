@@ -1,6 +1,6 @@
 // Admin dashboard routes (password required).
 import { adminSummary, adminWords } from '../admin';
-import { forgetChunk, overviewMemo, refreshCaches } from '../cache';
+import { refreshCaches } from '../cache';
 import type { Env } from '../env';
 import { HttpError, json, now } from '../http';
 import { adminPartners, cleanInvite, createInvite, parseRef } from '../partners';
@@ -44,8 +44,6 @@ export async function adminRoutes(req: Request, env: Env, url: URL, path: string
         AND NOT (?2 = 0 AND order_id IN (SELECT id FROM orders WHERE refunded_at IS NOT NULL))`).bind(body.number, restore ? 0 : 1).run();
       if (restore && !r.meta.changes) throw new HttpError(409, 'refunded');
       await refreshCaches(env);
-      await forgetChunk(env, body.number as number);
-      overviewMemo.clear();
       return json({ ok: true });
     }
   }

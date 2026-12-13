@@ -13,6 +13,7 @@ export default defineConfig(async () => {
           bindings: {
             TEST_MIGRATIONS: migrations,
             PADDLE_ENV: 'sandbox',
+            FEED_TTL_MS: '0',
             PADDLE_PRICE_5: 'pri_test_5',
             PADDLE_PRICE_10: 'pri_test_10',
             PADDLE_CLIENT_TOKEN: 'test_client_token',

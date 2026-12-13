@@ -143,7 +143,9 @@ const inflight = new Set();
 async function loadPage(p) {
   inflight.add(p);
   try {
-    const r = await fetch(`/api/chunk/${p}`).then((x) => { if (!x.ok) throw 0; return x.json(); });
+    // The page's version is part of the address, so the browser may keep a page until it changes.
+    const v = S.ov?.pages?.[p];
+    const r = await fetch(`/api/chunk/${p}${v !== undefined ? `?v=${v}` : ''}`).then((x) => { if (!x.ok) throw 0; return x.json(); });
     const ch = { p, words: r.words || [], full: !!r.full };
     layoutChunk(ch);
     S.chunks.set(p, ch);
@@ -514,19 +516,33 @@ function schedulePoll(ms = pollDelay) { clearTimeout(pollTimer); if (!document.h
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { pollDelay = 4000; schedulePoll(0); } else clearTimeout(pollTimer); });
 async function poll() {
   try {
-    const r = await fetch(`/api/sentence?after=${S.last}&limit=100`).then((x) => x.json());
-    const ws = r.words || [];
-    pollDelay = ws.length ? 4000 : Math.min(pollDelay + 1500, 15000);
-    if (!ws.length) return;
+    // Changes after the version this page last saw: new words anywhere (a gold word may fill an old seat)
+    // and words that left the sentence. Without a version (old server) fall back to the last number.
+    const q = S.version !== undefined ? `since=${S.version}` : `after=${S.last}`;
+    const r = await fetch(`/api/sentence?${q}&limit=100`).then((x) => x.json());
+    if (r.reset) { location.reload(); return; }   // too far behind (e.g. a laptop woke after hours)
+    const ws = r.words || [], gone = r.removed || [];
+    pollDelay = ws.length || gone.length ? 4000 : Math.min(pollDelay + 1500, 15000);
+    if (r.version !== undefined) S.version = r.version;
+    if (r.total !== undefined) S.total = r.total;   // the server's count is the only count
+    if (!ws.length && !gone.length) { renderCount(); return; }
     const now = performance.now(), touched = new Set();
+    for (const n of gone) {
+      const ch = S.chunks.get(pageOf(n));
+      if (ch?.items) { ch.words = ch.words.filter((w) => w.number !== n); touched.add(ch); }
+      S.ov.gold = S.ov.gold.filter((g) => g !== n);
+      if (S.ov.mine) S.ov.mine = S.ov.mine.filter((g) => g !== n);
+    }
     for (const w of ws) {
-      if (w.number <= S.last) continue;
-      S.last = w.number; S.total++;
-      const p = pageOf(w.number);
-      const ch = S.chunks.get(p);
-      if (ch?.items) { ch.words.push(w); touched.add(ch); }
-      if (w.tier === 10) S.ov.gold.push(w.number);
-      if (S.cc && w.country === S.cc && S.ov.mine) S.ov.mine.push(w.number);
+      if (r.total === undefined) S.total++;
+      if (w.number > S.last) S.last = w.number;
+      const ch = S.chunks.get(pageOf(w.number));
+      if (ch?.items && !ch.words.some((x) => x.number === w.number)) {
+        ch.words.push(w); ch.words.sort((a, b) => a.number - b.number); touched.add(ch);
+      }
+      if (w.tier === 10 && !S.ov.gold.includes(w.number)) S.ov.gold.push(w.number);
+      if (S.cc && w.country === S.cc && S.ov.mine && !S.ov.mine.includes(w.number)) S.ov.mine.push(w.number);
+      if (MS.has(w.number)) S.ov.open = (S.ov.open || []).filter((m) => m !== w.number);
       flashes.set(w.number, now);
     }
     touched.forEach(layoutChunk);
@@ -551,7 +567,7 @@ async function refreshOverview() {
   try {
     const r = await fetch('/api/overview').then((x) => x.json());
     const filled = (S.ov.open || []).filter((m) => !(r.open || []).includes(m));
-    Object.assign(S.ov, { gold: r.gold, ms: r.ms, open: r.open, countries: r.countries });
+    Object.assign(S.ov, { gold: r.gold, ms: r.ms, open: r.open, countries: r.countries, pages: r.pages });
     for (const m of filled) { S.chunks.delete(pageOf(m)); flashes.set(m, performance.now()); }
     if (filled.length) { renderMilestones(); dirty = true; }
     renderCount();
@@ -674,7 +690,7 @@ async function start() {
   try { await Promise.all(["500 28px 'Space Grotesk'", "700 28px 'Space Grotesk'", "700 12px 'Space Mono'"].map((f) => document.fonts.load(f))); } catch {}
   try { S.ov = await fetch('/api/overview').then((x) => x.json()); } catch { S.ov = null; }
   if (!S.ov) { $('loading').textContent = '…'; return; }
-  S.last = S.ov.last; S.total = S.ov.total;
+  S.last = S.ov.last; S.total = S.ov.total; S.version = S.ov.version;
   S.pages = Math.max(1, Math.ceil(S.last / PAGE));
   S.cols = Math.max(1, Math.round(Math.sqrt(S.pages * (W / Math.max(H, 1)) * (CH / CW))));   // the wall has the screen's shape
   $('loading').remove();

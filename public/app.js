@@ -133,7 +133,8 @@ function renderWords(newFrom = Infinity) {
   }).join('');
   tip.refresh();
   renderGoal();
-  $('nextNo').textContent = '#' + fmt(S.total + 1);
+  // The server says which number comes next (numbers skip milestone seats, so it is not total + 1).
+  $('nextNo').textContent = '#' + fmt(S.next ?? latestNo() + 1);
   $('pTotal').textContent = fmt(S.total);
   renderEarlier();
   renderShare();
@@ -592,7 +593,9 @@ async function loadSentence(attempt = 0) {
     return;
   }
   S.words = r.words;
-  S.total = r.total || S.words.length;
+  S.total = r.total ?? S.words.length;
+  S.version = r.version;             // the server's sentence version; live updates ask for changes after it
+  S.next = r.next;
   renderWords();
 }
 // Live updates. Polling is the only steady load on the server, so it backs off when the
@@ -611,19 +614,30 @@ document.addEventListener('visibilitychange', () => {
   loadStats();
 });
 async function poll() {
-  const last = S.words.at(-1)?.number || 0;
+  // Old servers (and a first load that failed) have no version: fall back to "after the last number".
+  const q = S.version !== undefined ? `since=${S.version}` : `after=${S.words.at(-1)?.number || 0}`;
   try {
-    const r = await fetch(`/api/sentence?after=${last}&limit=20`).then((x) => x.json());
-    // Quiet sentence → wait a little longer each time (4 s up to 15 s); new words → back to 4 s.
-    pollDelay = r.words?.length ? POLL_FAST : Math.min(pollDelay + 1500, POLL_SLOW);
-    if (r.words?.length) {
-      S.words = S.words.concat(r.words).slice(-50);
-      S.total += r.words.length;
-      renderWords(r.words[0].number);
-      const w = r.words.at(-1);
+    const r = await fetch(`/api/sentence?${q}&limit=50`).then((x) => x.json());
+    if (r.reset) return loadSentence();          // too far behind: load the newest words again
+    const fresh = (r.words || []).filter((w) => !S.words.some((x) => x.number === w.number));
+    const gone = new Set(r.removed || []);
+    // Quiet sentence → wait a little longer each time (4 s up to 15 s); changes → back to 4 s.
+    pollDelay = fresh.length || gone.size ? POLL_FAST : Math.min(pollDelay + 1500, POLL_SLOW);
+    if (r.version !== undefined) S.version = r.version;
+    if (r.next !== undefined) S.next = r.next;
+    // The server's count is the only count: never add to it here (that counted words twice).
+    if (r.total !== undefined) S.total = r.total;
+    else S.total += fresh.length;
+    if (!fresh.length && !gone.size) { if (r.total !== undefined) renderGoal(); return; }
+    // Merge by number: a gold word may land in an earlier milestone seat, not only at the end.
+    S.words = S.words.filter((w) => !gone.has(w.number)).concat(fresh).sort((a, b) => a.number - b.number).slice(-50);
+    renderWords(fresh.length ? Math.min(...fresh.map((w) => w.number)) : Infinity);
+    const w = fresh.at(-1);
+    if (w) {
       if (!S.mine || w.number !== S.mine.number) toast(w);
       blip(w.tier);
     }
+    if (fresh.some((x) => x.tier === 10)) loadStats();   // an open seat may have been taken
   } catch {}
 }
 async function loadStats() {
@@ -709,7 +723,7 @@ async function wordLanded(d) {
   if (d.country) S.country = d.country;      // the server's answer is the truth
   S.mine = { number: d.number, word: d.word, tier: d.tier ?? S.tier, country: S.country, handle: store.get('handle') || null };
   store.set('mine', JSON.stringify(S.mine));
-  S.total = Math.max(S.total, d.total || 0);
+  if (d.total !== undefined) S.total = d.total;
   S.draft = ''; $('word').value = '';
   S.waiting = false; setBusy(false); showError(null);
   await poll();

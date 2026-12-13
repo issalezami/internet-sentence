@@ -41,5 +41,7 @@ export default {
   async scheduled(_c: ScheduledController, env: Env) {
     const cutoff = new Date(Date.now() - 24 * 3600_000).toISOString();
     await env.DB.prepare(`UPDATE orders SET status = 'failed' WHERE status = 'created' AND created_at < ?1`).bind(cutoff).run();
+    // The change log only serves readers a few minutes behind; a month is plenty.
+    await env.DB.prepare(`DELETE FROM word_changes WHERE at < ?1`).bind(new Date(Date.now() - 30 * 86400_000).toISOString()).run();
   },
 } satisfies ExportedHandler<Env>;

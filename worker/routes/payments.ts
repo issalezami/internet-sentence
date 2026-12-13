@@ -1,5 +1,5 @@
 // Checkout routes and the Paddle webhook.
-import { forgetChunk, overviewMemo, refreshCaches, totalWords } from '../cache';
+import { refreshCaches, totalWords } from '../cache';
 import { MAX_ORDERS_PER_10_MIN, visitorCountry } from '../config';
 import type { Env } from '../env';
 import { HttpError, json, now, randomId, sha256 } from '../http';
@@ -54,7 +54,6 @@ export async function paymentRoutes(req: Request, env: Env, url: URL, path: stri
         await env.DB.prepare(`UPDATE orders SET refunded_at = ?2 WHERE paddle_txn_id = ?1 AND refunded_at IS NULL`).bind(adj.transaction_id, new Date().toISOString()).run();
         const gone = await env.DB.prepare(`UPDATE words SET hidden = 1 WHERE order_id = (SELECT id FROM orders WHERE paddle_txn_id = ?1) RETURNING number`).bind(adj.transaction_id).first<{ number: number }>();
         await refreshCaches(env);
-        if (gone) { await forgetChunk(env, gone.number); overviewMemo.clear(); }
         return json({ ok: true, removed: adj.transaction_id });
       }
       return json({ ignored: 'adjustment' });

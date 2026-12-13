@@ -1,5 +1,5 @@
 // Public routes: config, free word, the sentence, stats, pages, overview, search.
-import { TAIL_SIZE, newestWords, overview, refreshCaches, sentenceChunk, stats, totalWords } from '../cache';
+import { changesSince, current, nextNumber, overview, sentenceChunk, stats } from '../cache';
 import { FREE_PER_IP_PER_DAY, FREE_TIER, WORD_COLS, visitorCountry } from '../config';
 import type { Env } from '../env';
 import { HttpError, json, now, randomId, sha256 } from '../http';
@@ -45,33 +45,42 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
     const fromIp = await env.DB.prepare(`SELECT COUNT(*) AS n FROM free_claims WHERE ip_hash = ?1 AND created_at >= ?2`).bind(ipHash, since).first<{ n: number }>();
     if ((fromIp?.n ?? 0) >= FREE_PER_IP_PER_DAY) throw new HttpError(429, 'too_many_free');
 
-    // The primary key makes "one per device" hold even if two requests race.
-    const claim = await env.DB.prepare(`INSERT OR IGNORE INTO free_claims (device_hash, ip_hash, created_at) VALUES (?1, ?2, ?3)`).bind(devHash, ipHash, now()).run();
+    // One transaction: claim the device for this request (op), then write the word only for that claim.
+    // The primary key makes "one per device" hold even if two requests race; if the word fails, the claim
+    // is rolled back with it and the device can try again.
+    const op = `free_${randomId()}`, t = now();
+    const [claim] = await env.DB.batch([
+      env.DB.prepare(`INSERT OR IGNORE INTO free_claims (device_hash, ip_hash, created_at, op_id) VALUES (?1, ?2, ?3, ?4)`).bind(devHash, ipHash, t, op),
+      env.DB.prepare(
+        `INSERT INTO words (number, order_id, word, tier, handle, country, lang, created_at, ref)
+         SELECT ${NEXT_PLAIN}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ${REF_SQL('?8')} WHERE EXISTS (SELECT 1 FROM free_claims WHERE op_id = ?1)`
+      ).bind(op, input.word, FREE_TIER, input.handle, input.country, input.lang, t, parseRef(body.ref)),
+      env.DB.prepare(`UPDATE free_claims SET word_number = (SELECT number FROM words WHERE order_id = ?1) WHERE op_id = ?1`).bind(op),
+    ]);
     if (!claim.meta.changes) throw new HttpError(409, 'free_used');
-    const row = await env.DB.prepare(
-      `INSERT INTO words (number, order_id, word, tier, handle, country, lang, created_at, ref) VALUES (${NEXT_PLAIN}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ${REF_SQL('?8')}) RETURNING number`
-    ).bind(`free_${randomId()}`, input.word, FREE_TIER, input.handle, input.country, input.lang, now(), parseRef(body.ref)).first<{ number: number }>();
-    await env.DB.prepare(`UPDATE free_claims SET word_number = ?1 WHERE device_hash = ?2`).bind(row!.number, devHash).run();
-    await refreshCaches(env);
-    return json({ number: row!.number, word: input.word, tier: FREE_TIER, country: input.country, total: await totalWords(env) });
+    const row = await env.DB.prepare(`SELECT number FROM words WHERE order_id = ?1`).bind(op).first<{ number: number }>();
+    const s = await current(env, true);
+    return json({ number: row!.number, word: input.word, tier: FREE_TIER, country: input.country, total: s.total, version: s.version });
   }
 
   if (method === 'GET' && path === '/sentence') {
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 40, 1), 200);
+    // Live updates: what changed after the version this page last saw.
+    const since = url.searchParams.get('since');
+    if (since !== null) return json(await changesSince(env, Number(since) || 0, limit));
+    const s = await current(env);
+    // Pages still open on the old script poll with ?after=<last number>.
     const after = Number(url.searchParams.get('after')) || 0;
-    const recent = await newestWords(env);
     if (after) {
-      const newestNo = recent.at(-1)?.number ?? 0;
+      const newestNo = s.newest.at(-1)?.number ?? 0;
       if (after >= newestNo) return json({ words: [] }); // the common case: nothing new
-      // The snapshot covers this reader unless they fell more than TAIL_SIZE words behind.
-      if (recent.length < TAIL_SIZE || after >= recent[0].number - 1) {
-        return json({ words: recent.filter((w) => w.number > after).slice(0, limit) });
+      if (s.newest.length && after >= s.newest[0].number - 1) {
+        return json({ words: s.newest.filter((w) => w.number > after).slice(0, limit) });
       }
       const r = await env.DB.prepare(`SELECT ${WORD_COLS} FROM words WHERE hidden = 0 AND number > ?1 ORDER BY number ASC LIMIT ?2`).bind(after, limit).all();
       return json({ words: r.results });
     }
-    const s = (await stats(env)) as { total_words?: number };
-    return json({ words: recent.slice(-limit), total: s.total_words ?? (await totalWords(env)) });
+    return json({ words: s.newest.slice(-limit), total: s.total, version: s.version, next: nextNumber(s) });
   }
 
   if (method === 'GET' && path === '/stats') return json(await stats(env));
@@ -79,8 +88,12 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
   const ch = path.match(/^\/chunk\/(\d{1,6})$/);
   if (method === 'GET' && ch) {
     const body = await sentenceChunk(env, Number(ch[1]));
-    // A full page can be kept by the browser for 5 minutes; the growing last page never.
-    return json(body, 200, body.full ? { 'cache-control': 'public, max-age=300' } : {});
+    // A full page asked for by its current version never changes at that address: the browser and
+    // Cloudflare may keep it for a day. Without a version: 5 minutes. The growing last page: never.
+    const asked = url.searchParams.get('v');
+    const cache: Record<string, string> = !body.full ? {} : asked !== null && Number(asked) === body.v
+      ? { 'cache-control': 'public, max-age=86400, immutable' } : { 'cache-control': 'public, max-age=300' };
+    return json(body, 200, cache);
   }
   if (method === 'GET' && path === '/overview') {
     return json(await overview(env, (url.searchParams.get('cc') ?? '').toUpperCase()));
