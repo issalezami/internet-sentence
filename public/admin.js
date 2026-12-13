@@ -49,31 +49,50 @@ $('more').onclick = () => loadWords(false).catch(handle);
 
 function handle(e) { if (e.status === 401 || e.status === 429) { csrf = ''; showLogin(loginMessage(e)); } else alert('حدث خطأ: ' + e.message); }
 
-// What needs a person: payment problems from the summary, settings from /admin/health, and the latest admin actions.
+// What needs a person: payment problems from the summary and required settings from /admin/health.
+// Optional settings are not warnings. The latest admin actions are a separate, neutral line.
+const SETTING_AR = {
+  TURNSTILE_SECRET: 'مفتاح Turnstile السري غير موجود (Secret).',
+  TURNSTILE_SITE_KEY: 'مفتاح Turnstile العام غير موجود (Text).',
+  PADDLE_WEBHOOK_SECRET: 'سر Paddle Webhook غير موجود (Secret).',
+  PADDLE_CLIENT_TOKEN: 'رمز Paddle للعميل غير موجود (Text).',
+  PADDLE_PRICE_5: 'رقم سعر الكلمة الكبيرة ($5) غير موجود (Text).',
+  PADDLE_PRICE_10: 'رقم سعر الكلمة الذهبية ($10) غير موجود (Text).',
+  PADDLE_ENV: 'الدفع ليس على وضع production.',
+  IP_SALT: 'IP_SALT قصير أو غير موجود: اجعله Secret من 32 حرفاً عشوائياً أو أكثر.',
+  ADMIN_PAGE_PASSWORD: 'كلمة مرور الإدارة أقصر من 16 حرفاً: غيّر ADMIN_PAGE_PASSWORD (Secret) إلى 16 حرفاً أو أكثر.',
+  ADMIN_TOKEN: 'المتغير القديم ADMIN_TOKEN ما زال موجوداً: احذفه من Cloudflare (ADMIN_PAGE_PASSWORD يكفي).',
+  RL_WRITE: 'حدّ الطلبات للكتابة غير مفعّل.',
+  RL_LOOKUP: 'حدّ الطلبات للبحث غير مفعّل.',
+};
 async function renderAlerts(p = {}) {
   const items = [];
-  if (p.duplicatePayments) items.push(`${fmt(p.duplicatePayments)} دفع مكرر لكلمة واحدة — استرده من Paddle (بحث برقم العملية في سجل الأحداث).`);
+  if (p.duplicatePayments) items.push(`${fmt(p.duplicatePayments)} دفع مكرر لكلمة واحدة — استرده من Paddle.`);
   if (p.disputed) items.push(`${fmt(p.disputed)} نزاع بنكي — الكلمة موقوفة حتى يُحسم.`);
   if (p.partiallyRefunded) items.push(`${fmt(p.partiallyRefunded)} استرداد جزئي — الكلمة باقية.`);
   if (p.unmatched) items.push(`${fmt(p.unmatched)} حدث من Paddle لم يطابق أي طلب — راجع سجلات Worker.`);
   try {
     const h = await api('/admin/health');
-    for (const c of h.checks.filter((c) => !c.ok)) items.push(`إعداد ${c.key}: ${c.note}`);
+    for (const c of h.checks.filter((c) => !c.ok && !c.optional)) items.push(SETTING_AR[c.key] || `${c.key}: ${c.note}`);
   } catch {}
   const box = $('alerts');
   box.hidden = !items.length;
   box.replaceChildren();
   if (items.length) {
+    const h = document.createElement('h3'); h.textContent = 'يحتاج انتباهك';
     const ul = document.createElement('ul');
     for (const t of items) { const li = document.createElement('li'); li.textContent = t; ul.append(li); }
-    box.append(ul);
+    box.append(h, ul);
   }
   try {
     const a = await api('/admin/audit');
-    const last = document.createElement('p');
-    last.className = 'audit';
-    last.textContent = 'آخر إجراءات الإدارة: ' + (a.entries.slice(0, 5).map((e) => `${e.action}${e.target ? ' ' + e.target : ''} (${e.at.slice(0, 16).replace('T', ' ')})`).join(' · ') || '—');
-    box.append(last); box.hidden = false;
+    const NAMES = { login: 'دخول', login_failed: 'محاولة دخول خاطئة', logout: 'خروج', hide: 'إخفاء', restore: 'إرجاع', partner_create: 'شريك جديد', invite_create: 'رابط هدية', invite_revoke: 'إلغاء رابط' };
+    const line = $('auditLine');
+    line.textContent = 'آخر إجراءات الإدارة: ' + (a.entries.slice(0, 5).map((e) => {
+      const at = new Date(e.at).toLocaleString('ar-OM', { timeZone: 'Asia/Muscat', dateStyle: 'short', timeStyle: 'short' });
+      return `${NAMES[e.action] || e.action}${e.target ? ' ' + e.target : ''} (${at})`;
+    }).join(' · ') || '—');
+    line.hidden = false;
   } catch {}
 }
 

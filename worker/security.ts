@@ -126,7 +126,7 @@ export function configChecks(env: Env) {
     { key: 'PADDLE_PRICE_5', ok: set(env.PADDLE_PRICE_5), note: 'Text: price id of the big word' },
     { key: 'PADDLE_PRICE_10', ok: set(env.PADDLE_PRICE_10), note: 'Text: price id of the gold word' },
     { key: 'PADDLE_ENV', ok: env.PADDLE_ENV === 'production', note: 'production for real payments' },
-    { key: 'PADDLE_API_KEY', ok: set(env.PADDLE_API_KEY), note: 'Secret, optional: hourly check for missed webhooks' },
+    { key: 'PADDLE_API_KEY', ok: set(env.PADDLE_API_KEY), optional: true, note: 'Secret, optional: hourly check for missed webhooks' },
     { key: 'IP_SALT', ok: set(env.IP_SALT) && env.IP_SALT!.length >= 32, note: 'Secret: 32+ random characters' },
     { key: 'ADMIN_PAGE_PASSWORD', ok: set(env.ADMIN_PAGE_PASSWORD) && env.ADMIN_PAGE_PASSWORD!.length >= 16, note: 'Secret: 16+ characters' },
     { key: 'ADMIN_TOKEN', ok: !set(env.ADMIN_TOKEN), note: 'old name: delete it once ADMIN_PAGE_PASSWORD is set' },

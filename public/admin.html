@@ -78,7 +78,8 @@ tr.off td:last-child{opacity:1}
 [hidden]{display:none!important}
 .alerts{margin:14px 0;padding:12px 16px;border:1px solid #E0533D;border-radius:12px;background:rgba(224,83,61,.08)}
 .alerts li{margin:4px 0}
-.audit{font-size:13px;color:var(--muted)}
+.audit{font-size:13px;color:var(--muted);margin:6px 0 14px}
+.alerts h3{margin:0 0 6px;font-size:15px}
 </style>
 </head>
 <body>
@@ -108,7 +109,8 @@ tr.off td:last-child{opacity:1}
 
     <h2>المال (بالدولار)</h2>
     <div class="grid" id="moneyCards"></div>
-    <div id="alerts" class="alerts" hidden></div>
+    <div id="alerts" class="alerts" role="status" hidden></div>
+    <p id="auditLine" class="audit" hidden></p>
     <p class="note">الأرقام حسب السعر المعلن ($5 و$10). رسوم Paddle تقديرية (حوالي 10% على هذه المبالغ الصغيرة). المرجع النهائي للمبالغ والتحويلات هو لوحة Paddle.</p>
 
     <div class="two">
@@ -147,6 +149,6 @@ tr.off td:last-child{opacity:1}
     <button id="more" class="more" type="button" hidden>المزيد</button>
   </section>
 </main>
-<script src="/admin.js?v=20261213" defer></script>
+<script src="/admin.js?v=20261213b" defer></script>
 </body>
 </html>
