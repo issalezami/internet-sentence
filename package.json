@@ -7,11 +7,21 @@
     "db:local": "wrangler d1 migrations apply sentence-db --local",
     "db:remote": "wrangler d1 migrations apply sentence-db --remote",
     "typecheck": "tsc -p worker/tsconfig.json",
-    "deploy": "wrangler d1 migrations apply sentence-db --remote && wrangler deploy"
+    "deploy": "wrangler d1 migrations apply sentence-db --remote && wrangler deploy",
+    "test:unit": "vitest run -c vitest.unit.config.mts",
+    "test:integration": "vitest run -c vitest.config.mts",
+    "test:e2e": "playwright test",
+    "test": "npm run test:unit && npm run test:integration",
+    "typecheck:tests": "tsc -p worker/tsconfig.test.json --noEmit"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
     "@cloudflare/workers-types": "^5.20261203.1",
+    "@playwright/test": "^1.66.0",
+    "@vitest/runner": "^4.1.12",
+    "@vitest/snapshot": "^4.1.12",
     "typescript": "^5.9.3",
+    "vitest": "^4.1.12",
     "wrangler": "^4.171.1"
   }
 }
