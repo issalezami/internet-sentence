@@ -111,3 +111,21 @@ describe('sentence pages stay fresh', () => {
     expect(after.words.some((w: any) => w.number === 100)).toBe(true);
   });
 });
+
+describe('many readers at once', () => {
+  beforeEach(() => resetSentence(0));
+
+  it('overlapping refreshes never move the version backwards', async () => {
+    await seedWords([{ number: 2 }]);
+    const first = await json(api.get('/api/sentence?limit=50'));
+    const b = await browser();
+    const writes = Array.from({ length: 5 }, (_, i) => b.post('/api/free', { word: `x${i}` }));
+    const reads = Array.from({ length: 30 }, () => json(api.get(`/api/sentence?since=${first.version}`)));
+    await Promise.all([...writes, ...reads]);
+    const max = (await sql(`SELECT MAX(seq) AS v FROM word_changes`))[0].v;
+    const after = await json(api.get(`/api/sentence?since=${first.version}`));
+    expect(after.version).toBe(max);
+    const again = await json(api.get(`/api/sentence?since=${after.version}`));
+    expect(again.version).toBe(max);
+  });
+});

@@ -47,8 +47,12 @@ export async function current(env: Env, force = false): Promise<State> {
   // The version went backwards (a restored backup) or too much changed at once: start over.
   if (rows.length >= LOG_KEEP) return (state = await fullLoad(env));
   const fresh = await loadFigures(env);
+  // Two requests on this instance may refresh at the same time: apply only what is newer than what
+  // the other one already applied, and never move the version backwards.
   const s = state;
+  if (rows.at(-1)!.seq <= s.version) { s.at = Date.now(); return s; }
   for (const r of rows) {
+    if (r.seq <= s.version) continue;
     s.log.push({ seq: r.seq, number: r.number, kind: r.kind });
     if (r.word === null || r.word === undefined) s.words.delete(r.number);
     else s.words.set(r.number, { number: r.number, word: r.word, tier: r.tier!, handle: r.handle ?? null, country: r.country!, hidden: r.hidden ?? 0 });
@@ -59,7 +63,7 @@ export async function current(env: Env, force = false): Promise<State> {
     const kept = new Set(s.log.map((c) => c.number));
     for (const n of drop) if (!kept.has(n.number)) s.words.delete(n.number);
   }
-  Object.assign(s, fresh, { at: Date.now(), version: rows.at(-1)!.seq });
+  Object.assign(s, fresh, { at: Date.now(), version: Math.max(s.version, rows.at(-1)!.seq) });
   return s;
 }
 
