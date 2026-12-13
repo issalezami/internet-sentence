@@ -8,5 +8,5 @@
     "lib": ["es2022"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["index.ts"]
+  "include": ["*.ts", "routes/*.ts"]
 }
