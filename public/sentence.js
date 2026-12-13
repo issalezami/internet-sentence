@@ -219,7 +219,7 @@ function drawPage(p, want, now) {
   }
   if (sw > 140) {                                   // page label: the word numbers it holds
     g.fillStyle = C.bg; g.globalAlpha = 0.55; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.font = `700 ${Math.max(10, Math.min(26, 24 * z * 2.2))}px 'Space Mono',monospace`;
+    g.font = `700 ${Math.max(10, Math.min(26, 24 * z * 2.2))}px 'Space Grotesk',monospace`;
     g.fillText(`#${fmt(p * PAGE + 1)}–#${fmt(p * PAGE + Math.max(count, 1))}`, sx + PAD * z, sy + sh - 22 * z);
     g.globalAlpha = 1;
   }
@@ -300,7 +300,7 @@ function drawPins() {
     const pos = wordPos(n), [x, y] = toScreen(pos.x, pos.y);
     if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
     if (fsNow >= 6 && pos.exact) return;            // the word itself is readable: no pin needed
-    g.font = "700 12px 'Space Mono',monospace"; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = "700 12px 'Space Grotesk',monospace"; g.textAlign = 'center'; g.textBaseline = 'middle';
     const tw = g.measureText(label).width + 16, bx = x - tw / 2, by = y - 44;
     g.fillStyle = DARK; g.fillRect(bx + 3, by + 3, tw, 22);
     g.fillStyle = col; g.fillRect(bx, by, tw, 22);
@@ -618,7 +618,7 @@ async function savePoster() {
   x.fillStyle = DARK; x.fillRect(0, 0, Wp, Hp);
   x.textAlign = 'center'; x.textBaseline = 'middle';
   try { x.letterSpacing = '14px'; } catch {}
-  x.font = "700 52px 'Space Mono',monospace"; x.fillStyle = '#B9B1A3'; x.fillText('THE INTERNET SENTENCE', Wp / 2 + 30, 170);
+  x.font = "700 52px 'Space Grotesk',monospace"; x.fillStyle = '#B9B1A3'; x.fillText('THE INTERNET SENTENCE', Wp / 2 + 30, 170);
   try { x.letterSpacing = '0px'; } catch {}
   x.fillStyle = RED; x.beginPath(); x.arc(Wp / 2 - 560, 170, 18, 0, 7); x.fill();
   x.direction = RTL.includes(S.lang) ? 'rtl' : 'ltr';
@@ -645,7 +645,7 @@ async function savePoster() {
   x.fillStyle = RED; x.fillRect(Wp / 2 - tw / 2 + 16, 2660 + 16, tw, 150);
   x.fillStyle = GOLD; x.fillRect(Wp / 2 - tw / 2, 2660, tw, 150);
   x.fillStyle = DARK; x.fillText(cta, Wp / 2, 2738, 1900);
-  x.direction = 'ltr'; x.font = "700 48px 'Space Mono',monospace"; x.fillStyle = '#F1EADB';
+  x.direction = 'ltr'; x.font = "700 48px 'Space Grotesk',monospace"; x.fillStyle = '#F1EADB';
   x.fillText(location.host, Wp / 2, 2910);
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
   if (!blob) return;
@@ -687,7 +687,7 @@ async function start() {
   $('mineB').hidden = !S.mine?.number;
   renderCountries();
   resize();
-  try { await Promise.all(["500 28px 'Space Grotesk'", "700 28px 'Space Grotesk'", "700 12px 'Space Mono'"].map((f) => document.fonts.load(f))); } catch {}
+  try { await Promise.all(["500 28px 'Space Grotesk'", "700 28px 'Space Grotesk'", "700 12px 'Space Grotesk'"].map((f) => document.fonts.load(f))); } catch {}
   try { S.ov = await fetch('/api/overview').then((x) => x.json()); } catch { S.ov = null; }
   if (!S.ov) { $('loading').textContent = '…'; return; }
   S.last = S.ov.last; S.total = S.ov.total; S.version = S.ov.version;

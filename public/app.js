@@ -207,7 +207,7 @@ async function drawShareImage(m, ctx) {
   const W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const x = c.getContext('2d');
-  try { await Promise.all(["700 80px 'Space Grotesk'", "500 40px 'Space Grotesk'", "700 30px 'Space Mono'", "700 40px 'IBM Plex Sans Arabic'"].map((f) => document.fonts.load(f))); } catch {}
+  try { await Promise.all(["700 80px 'Space Grotesk'", "500 40px 'Space Grotesk'", "700 30px 'Space Grotesk'", "700 40px 'IBM Plex Sans Arabic'"].map((f) => document.fonts.load(f))); } catch {}
   const rtl = RTL.includes(S.lang) ? 'rtl' : 'ltr';
   const ms = MS.has(m.number);
   const [trophy, crown] = await Promise.all([loadImg('/icons/trophy.webp'), loadImg('/icons/crown.webp')]);
@@ -216,7 +216,7 @@ async function drawShareImage(m, ctx) {
   [['hello', -30, 210], ['سلام', 700, 1320], ['hola', 760, 190], ['peace', -20, 1330]].forEach(([t, a, b]) => x.fillText(t, a, b));
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr';
   try { x.letterSpacing = '8px'; } catch {}
-  x.font = "700 28px 'Space Mono',monospace"; x.fillStyle = '#B9B1A3'; x.fillText('THE INTERNET SENTENCE', W / 2 + 18, 104);
+  x.font = "700 28px 'Space Grotesk',monospace"; x.fillStyle = '#B9B1A3'; x.fillText('THE INTERNET SENTENCE', W / 2 + 18, 104);
   x.fillStyle = '#E0533D'; x.beginPath(); x.arc(W / 2 - 290, 104, 10, 0, 7); x.fill();
   try { x.letterSpacing = '0px'; } catch {}
   x.direction = rtl; x.fillStyle = '#D9D1C2'; x.font = `500 40px ${IMG_FONT}`;
@@ -228,7 +228,7 @@ async function drawShareImage(m, ctx) {
   x.fillRect(cx + 18, cy + 18, cw, ch);
   x.fillStyle = '#F1EADB'; x.fillRect(cx, cy, cw, ch);
   x.direction = 'ltr'; x.fillStyle = '#16140F';
-  x.font = "700 30px 'Space Mono',monospace"; x.textAlign = 'left'; x.fillText('#' + fmt(m.number), cx + 40, cy + 52); x.textAlign = 'center';
+  x.font = "700 30px 'Space Grotesk',monospace"; x.textAlign = 'left'; x.fillText('#' + fmt(m.number), cx + 40, cy + 52); x.textAlign = 'center';
   const side = (ws, lead) => ws.length ? (lead ? '… ' : '') + ws.map((w) => `${w.word} ${flag(w.country)}`).join('  ') + (lead ? '' : ' …') : '';
   x.globalAlpha = 0.5; x.font = `500 50px ${IMG_FONT}`;
   x.fillText(side(ctx.before, true), W / 2, cy + 130, cw - 80);
@@ -268,7 +268,7 @@ async function drawShareImage(m, ctx) {
   x.fillStyle = '#E0533D'; x.fillRect(W / 2 - tw / 2 + 10, 1130 + 10, tw, 100);
   x.fillStyle = '#F2C14E'; x.fillRect(W / 2 - tw / 2, 1130, tw, 100);
   x.fillStyle = '#16140F'; x.fillText(cta, W / 2, 1182, 860);
-  x.direction = 'ltr'; x.font = "700 32px 'Space Mono',monospace"; x.fillStyle = '#F1EADB';
+  x.direction = 'ltr'; x.font = "700 32px 'Space Grotesk',monospace"; x.fillStyle = '#F1EADB';
   x.fillText(siteUrl().replace(/^https?:\/\//, ''), W / 2, 1290);
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
@@ -990,13 +990,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ───────── themes ─────────
-// Six themes (colours in /themes.css). The inline script in <head> applied the saved choice, or
-// Night/Paper by the device setting, before the first paint. Saved only when the visitor picks.
+// Two themes (colours in /themes.css): dark (black) and light (cream paper, black ink). The inline script
+// in <head> applied the saved choice, or the device setting, before the first paint. Saved only when picked.
 const THEMES = [
   // id, page colour (browser bar), swatch ring, swatch dot
-  ['night', '#16140F', '#F1EADB', '#F2C14E'], ['paper', '#F6F0E3', '#1D1A15', '#F2C14E'],
-  ['ocean', '#0D1B2A', '#EAF2FF', '#6FE3C1'], ['desert', '#F3E4C9', '#2A1A10', '#E9A53F'],
-  ['rose', '#FBEEF1', '#2B1620', '#F49AB5'], ['forest', '#0E1A13', '#EAF4EC', '#8EE3B0'],
+  ['night', '#0B0B0C', '#F5F3EE', '#FFDA47'], ['paper', '#FFFAF0', '#1B191E', '#FFDA47'],
 ];
 const theme = () => document.documentElement.dataset.theme || 'night';
 function applyTheme(t, animate) {

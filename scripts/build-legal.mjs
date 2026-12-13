@@ -10,7 +10,7 @@ const EMAIL = 'contact@theinternetsentence.xyz';
 const MAIL = `<span class="email"><a href="mailto:${EMAIL}">${EMAIL}</a></span>`;
 // The pricing page (public/pricing.html) is English only; its footer link is translated.
 const PRICING = { en: 'Pricing', ar: 'الأسعار', es: 'Precios', fr: 'Tarifs', pt: 'Preços', de: 'Preise', it: 'Prezzi', ru: 'Цены', uk: 'Ціни', pl: 'Cennik', nl: 'Prijzen', tr: 'Fiyatlandırma', fa: 'قیمت‌ها', ur: 'قیمتیں', hi: 'मूल्य', bn: 'মূল্য', id: 'Harga', ms: 'Harga', fil: 'Presyo', vi: 'Bảng giá', th: 'ราคา', zh: '价格', ja: '料金', ko: '가격', sw: 'Bei' };
-const FONTS = 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Noto+Sans:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;700&family=Noto+Sans+SC:wght@400;700&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Bengali:wght@400;700&family=Noto+Sans+Thai:wght@400;700&display=swap';
+const FONTS = 'https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+SC:wght@400;700&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Bengali:wght@400;700&family=Noto+Sans+Thai:wght@400;700&display=swap';
 
 const load = (l) => JSON.parse(readFileSync(`legal/i18n/${l}.json`, 'utf8'));
 const en = load('en');
@@ -85,7 +85,9 @@ for (const lang of langs) {
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 ${alternates}
 <link rel="stylesheet" href="${FONTS}">
-<script>try{var t=localStorage.getItem('theme');t={light:'paper',dark:'night'}[t]||t;if(!/^(night|paper|ocean|desert|rose|forest)$/.test(t||''))t=matchMedia('(prefers-color-scheme: light)').matches?'paper':'night';document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('theme');t={light:'paper',dark:'night',ocean:'night',forest:'night',desert:'paper',rose:'paper'}[t]||t;if(!/^(night|paper)$/.test(t||''))t=matchMedia('(prefers-color-scheme: light)').matches?'paper':'night';document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" href="/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/themes.css">
 <link rel="stylesheet" href="/legal.css">
 </head>
