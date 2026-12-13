@@ -64,6 +64,7 @@ const SETTING_AR = {
   ADMIN_TOKEN: 'المتغير القديم ADMIN_TOKEN ما زال موجوداً: احذفه من Cloudflare (ADMIN_PAGE_PASSWORD يكفي).',
   RL_WRITE: 'حدّ الطلبات للكتابة غير مفعّل.',
   RL_LOOKUP: 'حدّ الطلبات للبحث غير مفعّل.',
+  TURNSTILE_SECRET_VALID: 'Cloudflare يرفض مفتاح Turnstile السري: انسخ المفتاح السري الجديد من Turnstile وضعه في TURNSTILE_SECRET.',
 };
 async function renderAlerts(p = {}) {
   const items = [];
@@ -76,10 +77,12 @@ async function renderAlerts(p = {}) {
     for (const c of h.checks.filter((c) => !c.ok && !c.optional)) items.push(SETTING_AR[c.key] || `${c.key}: ${c.note}`);
   } catch {}
   const box = $('alerts');
-  box.hidden = !items.length;
+  box.classList.toggle('ok', !items.length);
+  if (!items.length) items.push('كل الإعدادات المطلوبة سليمة ✓');
+  box.hidden = false;
   box.replaceChildren();
   if (items.length) {
-    const h = document.createElement('h3'); h.textContent = 'يحتاج انتباهك';
+    const h = document.createElement('h3'); h.textContent = box.classList.contains('ok') ? 'فحص الإعدادات' : 'يحتاج انتباهك';
     const ul = document.createElement('ul');
     for (const t of items) { const li = document.createElement('li'); li.textContent = t; ul.append(li); }
     box.append(h, ul);

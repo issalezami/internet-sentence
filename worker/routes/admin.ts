@@ -4,6 +4,7 @@ import { refreshCaches } from '../cache';
 import type { Env } from '../env';
 import { HttpError, json, now, randomId, sha256 } from '../http';
 import { adminPartners, cleanInvite, createInvite, parseRef } from '../partners';
+import { turnstileSecretWorks } from '../turnstile';
 import { adminLogin, audit, clearAdminCookie, configChecks, limit, requireAdmin } from '../security';
 
 export async function adminRoutes(req: Request, env: Env, url: URL, path: string, method: string): Promise<Response | null> {
@@ -31,7 +32,13 @@ export async function adminRoutes(req: Request, env: Env, url: URL, path: string
       await env.DB.prepare(`UPDATE admin_sessions SET csrf_hash = ?2 WHERE id_hash = ?1`).bind(actor.sessionHash, await sha256(csrf)).run();
       return json({ csrf });
     }
-    if (method === 'GET' && path === '/admin/health') return json({ checks: configChecks(env) });
+    if (method === 'GET' && path === '/admin/health') {
+      const checks = configChecks(env);
+      const works = await turnstileSecretWorks(env);
+      if (works === false) checks.push({ key: 'TURNSTILE_SECRET_VALID', ok: false, note: 'Cloudflare rejects the Turnstile secret' });
+      if (works === true) checks.push({ key: 'TURNSTILE_SECRET_VALID', ok: true, note: 'Cloudflare accepts the Turnstile secret' });
+      return json({ checks });
+    }
     if (method === 'GET' && path === '/admin/summary') return json(await adminSummary(env));
     if (method === 'GET' && path === '/admin/words') return json(await adminWords(env, url));
     if (method === 'GET' && path === '/admin/partners') return json(await adminPartners(env));

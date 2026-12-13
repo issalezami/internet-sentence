@@ -39,3 +39,19 @@ export async function turnstileErrors(env: Env, token: unknown, ip: string): Pro
   const out = (await r.json().catch(() => ({}))) as Siteverify;
   return siteverifyProblems(out, hosts(env), TURNSTILE_ACTION);
 }
+
+/**
+ * Does Cloudflare accept our secret? A made-up token is sent: a valid secret answers "invalid-input-response"
+ * (the token is wrong), an invalid one "invalid-input-secret". No word is written and nothing is spent.
+ */
+export async function turnstileSecretWorks(env: Env): Promise<boolean | null> {
+  if (!env.TURNSTILE_SECRET) return null;
+  try {
+    const form = new FormData();
+    form.append('secret', env.TURNSTILE_SECRET);
+    form.append('response', 'health-check');
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
+    const out = (await r.json()) as Siteverify;
+    return !(out['error-codes'] ?? []).includes('invalid-input-secret');
+  } catch { return null; }
+}
