@@ -196,7 +196,7 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
   .linkbtn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 /* ── the smiling globe (public/planet.js) ── */
 .planet-host{position:relative;width:min(100%,440px);aspect-ratio:1;margin:8px auto 0;container-type:inline-size}
-.planet::before{content:"";position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(circle,rgba(27,25,30,.12) 1.4px,transparent 1.8px) 0 0/22px 22px,#FFFAF0;-webkit-mask:radial-gradient(closest-side,#000 62%,transparent 100%);mask:radial-gradient(closest-side,#000 62%,transparent 100%);pointer-events:none}
+.planet::before{content:"";position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--ink) 14%,transparent) 1.4px,transparent 1.8px) 0 0/22px 22px;-webkit-mask:radial-gradient(closest-side,#000 62%,transparent 100%);mask:radial-gradient(closest-side,#000 62%,transparent 100%);pointer-events:none}
 .planet-stage{position:absolute;inset:0;cursor:grab;outline:none;border-radius:50%;touch-action:none}
 .planet-stage.grabbing{cursor:grabbing}
 .planet-stage:focus-visible{box-shadow:0 0 0 4px var(--gold)}

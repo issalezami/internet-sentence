@@ -66,6 +66,11 @@ export async function mountPlanet(host, { onSelect, label = 'Globe' } = {}) {
   const rot = [15, -17, -11];
   const proj = geoOrthographic().scale(R).translate([CX, CY]).rotate(rot).clipAngle(90).precision(0.6);
   const ctx = canvas.getContext('2d');
+  // Lines outside the globe (orbit, flight path, small stars) take the page's ink colour, so they stay visible
+  // on dark themes; the globe itself keeps its own printed ink.
+  let outerInk = INK;
+  const readInk = () => { outerInk = getComputedStyle(host).getPropertyValue('--ink').trim() || INK; };
+  readInk();
   const path = geoPath(proj, ctx);
 
   // ── sizing: the canvas follows the element's width and the screen's pixel density ──
@@ -112,7 +117,7 @@ export async function mountPlanet(host, { onSelect, label = 'Globe' } = {}) {
     ctx.quadraticCurveTo(x - k * 0.4, y - k * 0.4, x, y - s);
     ctx.closePath();
     if (big) { ctx.fillStyle = STAR; ctx.fill(); ctx.lineWidth = 4.5; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke(); }
-    else { ctx.fillStyle = INK; ctx.fill(); }
+    else { ctx.fillStyle = outerInk; ctx.fill(); }
   }
 
   function heart(x, y, s, a) {
@@ -147,13 +152,13 @@ export async function mountPlanet(host, { onSelect, label = 'Globe' } = {}) {
     // orbit behind the globe (its middle is hidden by the globe)
     ctx.save();
     ctx.translate(CX, CY); ctx.rotate(-0.39);
-    ctx.setLineDash([13, 12]); ctx.lineWidth = 3.5; ctx.strokeStyle = INK;
+    ctx.setLineDash([13, 12]); ctx.lineWidth = 3.5; ctx.strokeStyle = outerInk;
     ctx.beginPath(); ctx.ellipse(0, 0, 406, 119, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
 
     // flight path and plane
     ctx.save(); ctx.translate(CX, CY);
-    ctx.setLineDash([12, 11]); ctx.lineWidth = 3.5; ctx.strokeStyle = INK;
+    ctx.setLineDash([12, 11]); ctx.lineWidth = 3.5; ctx.strokeStyle = outerInk;
     ctx.beginPath(); ctx.moveTo(FLIGHT[0][0], FLIGHT[0][1]);
     ctx.bezierCurveTo(FLIGHT[1][0], FLIGHT[1][1], FLIGHT[2][0], FLIGHT[2][1], FLIGHT[3][0] - 40, FLIGHT[3][1] + 6);
     ctx.stroke();
@@ -255,6 +260,8 @@ export async function mountPlanet(host, { onSelect, label = 'Globe' } = {}) {
   const vis = () => (document.hidden ? stop() : start());
   document.addEventListener('visibilitychange', vis);
   const motion = () => (reduce.matches ? (stop(), draw()) : start());
+  const themeWatch = new MutationObserver(() => { readInk(); draw(); });
+  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   reduce.addEventListener?.('change', motion);
 
   resize();
@@ -262,7 +269,7 @@ export async function mountPlanet(host, { onSelect, label = 'Globe' } = {}) {
 
   return function unmount() {
     stop();
-    ro.disconnect(); io.disconnect();
+    ro.disconnect(); io.disconnect(); themeWatch.disconnect();
     document.removeEventListener('visibilitychange', vis);
     reduce.removeEventListener?.('change', motion);
     host.innerHTML = '';
