@@ -318,3 +318,33 @@ export const ORDER_T = {
   ko: ["내 단어 확인", "이 결제는 환불되어 단어가 문장에 없습니다.", "이 결제는 은행에서 이의 제기 중이라 단어가 일시 중지되었습니다.", "결제가 완료되지 않았습니다. 청구되지 않았습니다.", "아직 결제 소식이 없습니다. 청구되었다면 연락 주세요. 단어를 추가해 드리겠습니다.", "이전 결제가 아직 확인 중입니다."],
   sw: ["Angalia neno langu", "Malipo haya yamerejeshwa, kwa hiyo neno halimo kwenye sentensi.", "Malipo haya yanapingwa benki, kwa hiyo neno limesitishwa.", "Malipo hayakufanikiwa. Hukutozwa.", "Bado hatujapata habari za malipo. Ukiwa umetozwa, tuandikie nasi tutaongeza neno lako.", "Malipo yako ya awali bado yanathibitishwa."],
 };
+
+// Typing checks shown before anything is sent: one word only (spaces are not joined silently), and the length limit.
+export const TYPE_KEYS = ['oneWord', 'tooLong'];
+export const TYPE_T = {
+  en: ["One word only — remove the space, or pick one of the words.", "Too long: up to 20 letters."],
+  ar: ["كلمة واحدة فقط — احذف المسافة أو اختر إحدى الكلمتين.", "طويلة جداً: حتى 20 حرفاً."],
+  es: ["Solo una palabra: quita el espacio o elige una de las palabras.", "Demasiado larga: hasta 20 letras."],
+  fr: ["Un seul mot : retirez l’espace ou choisissez l’un des mots.", "Trop long : 20 lettres au maximum."],
+  pt: ["Só uma palavra — tire o espaço ou escolha uma das palavras.", "Longa demais: até 20 letras."],
+  de: ["Nur ein Wort — entferne das Leerzeichen oder wähle eins der Wörter.", "Zu lang: höchstens 20 Zeichen."],
+  it: ["Una sola parola: togli lo spazio o scegli una delle parole.", "Troppo lunga: massimo 20 lettere."],
+  ru: ["Только одно слово — уберите пробел или выберите одно из слов.", "Слишком длинно: до 20 букв."],
+  uk: ["Лише одне слово — приберіть пробіл або виберіть одне зі слів.", "Задовго: до 20 літер."],
+  pl: ["Tylko jedno słowo — usuń spację albo wybierz jedno ze słów.", "Za długie: do 20 liter."],
+  nl: ["Eén woord maar — haal de spatie weg of kies een van de woorden.", "Te lang: maximaal 20 tekens."],
+  tr: ["Yalnızca tek kelime — boşluğu silin ya da kelimelerden birini seçin.", "Çok uzun: en fazla 20 harf."],
+  fa: ["فقط یک واژه — فاصله را بردارید یا یکی از واژه‌ها را انتخاب کنید.", "خیلی بلند است: حداکثر ۲۰ حرف."],
+  ur: ["صرف ایک لفظ — خالی جگہ ہٹائیں یا کوئی ایک لفظ چنیں۔", "بہت لمبا: زیادہ سے زیادہ 20 حروف۔"],
+  hi: ["सिर्फ़ एक शब्द — स्पेस हटाएँ या कोई एक शब्द चुनें।", "बहुत लंबा: अधिकतम 20 अक्षर।"],
+  bn: ["শুধু একটি শব্দ — ফাঁকা জায়গা মুছুন বা একটি শব্দ বেছে নিন।", "খুব লম্বা: সর্বোচ্চ ২০টি অক্ষর।"],
+  id: ["Satu kata saja — hapus spasinya atau pilih salah satu kata.", "Terlalu panjang: maksimal 20 huruf."],
+  ms: ["Satu perkataan sahaja — buang ruang atau pilih satu perkataan.", "Terlalu panjang: maksimum 20 huruf."],
+  fil: ["Isang salita lang — alisin ang espasyo o pumili ng isang salita.", "Masyadong mahaba: hanggang 20 titik."],
+  vi: ["Chỉ một từ — xoá dấu cách hoặc chọn một trong các từ.", "Quá dài: tối đa 20 ký tự."],
+  th: ["คำเดียวเท่านั้น — ลบช่องว่างหรือเลือกคำใดคำหนึ่ง", "ยาวเกินไป: ไม่เกิน 20 ตัวอักษร"],
+  zh: ["只能写一个词——请删除空格，或选其中一个词。", "太长了：最多 20 个字符。"],
+  ja: ["1単語だけです。スペースを消すか、どれか1つを選んでください。", "長すぎます：20文字まで。"],
+  ko: ["한 단어만 — 띄어쓰기를 지우거나 한 단어를 고르세요.", "너무 깁니다: 최대 20자."],
+  sw: ["Neno moja tu — ondoa nafasi au chagua neno moja.", "Ni refu mno: hadi herufi 20."],
+};

@@ -1,6 +1,6 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
 import { audio, unlockAudio, startMusic, stopMusic, blip, fanfare, sparkle } from './music.js';
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T, GIFT_KEYS, GIFT_T, BOT_BLOCKED, ORDER_KEYS, ORDER_T } from './i18n.js';
+import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T, GIFT_KEYS, GIFT_T, BOT_BLOCKED, ORDER_KEYS, ORDER_T, TYPE_KEYS, TYPE_T } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -53,6 +53,8 @@ function setLang(lang) {
   const seat = SEAT_T[S.lang] || SEAT_T.en;
   SEAT_KEYS.forEach((k, i) => (t[k] = seat[i] ?? SEAT_T.en[i]));
   t.botBlocked = BOT_BLOCKED[S.lang] || BOT_BLOCKED.en;
+  const typ = TYPE_T[S.lang] || TYPE_T.en;
+  TYPE_KEYS.forEach((k, i) => (t[k] = typ[i] ?? TYPE_T.en[i]));
   const ord = ORDER_T[S.lang] || ORDER_T.en;
   ORDER_KEYS.forEach((k, i) => (t[k] = ord[i] ?? ORDER_T.en[i]));
   const gift = GIFT_T[S.lang] || GIFT_T.en;
@@ -374,11 +376,25 @@ function renderEarlier() {
   $('earlier').textContent = before ? `${S.t.earlier.replace('{n}', fmt(before))} · ${S.t.seeAll} →` : '';
   $('allBtn').hidden = !before && S.total < 50;
 }
+// The same rules as the server (worker/moderation.ts): NFC form, no spaces, at most 20 letters as people
+// see them (graphemes, so an emoji with skin tone or a family counts as one).
+const graphemer = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const letterCount = (s) => (graphemer ? [...graphemer.segment(s)].length : [...s].length);
+/** The word being typed, checked: { word, problem } where problem is null, 'oneWord' or 'tooLong'. */
+function checkDraft(raw = S.draft) {
+  const word = raw.normalize('NFC').trim();
+  if (/\s/u.test(word)) return { word, problem: 'oneWord' };
+  if (letterCount(word) > 20) return { word, problem: 'tooLong' };
+  return { word, problem: null };
+}
 function renderPreview() {
-  const clean = S.draft.replace(/\s+/g, '').slice(0, 20);
+  const { word, problem } = checkDraft();
   const p = $('preview');
-  p.innerHTML = clean ? `<span class="fl" aria-hidden="true">${flag(S.country)}</span>${esc(clean)}` : '';
+  // The preview shows the word exactly as it will be saved, in the chosen tier's look.
+  p.innerHTML = word && !problem ? `<span class="fl" aria-hidden="true">${flag(S.country)}</span>${esc(word)}` : '';
   p.className = 'preview ' + (S.tier === 10 ? 't10' : S.tier === 5 ? 't5' : '');
+  if (problem) showError(problem);
+  else if (['oneWord', 'tooLong'].includes(S.errKey)) showError(null);
 }
 
 // ───────── tiers & button ─────────
@@ -557,8 +573,14 @@ function renderShare() {
   $('chips').querySelectorAll('a').forEach((a) => a.addEventListener('click', sparkle));
   $('copy').onclick = async () => {
     sparkle();
-    try { await navigator.clipboard.writeText(link); } catch {}
-    $('copy').textContent = t.copied;
+    // "Copied" only when the browser really copied; otherwise select the link so it can be copied by hand.
+    let ok = false;
+    try { await navigator.clipboard.writeText(link); ok = true; } catch {}
+    if (!ok) {
+      const box = $('linkBox');
+      if (box) { box.focus(); box.select?.(); }
+      $('copy').textContent = S.t.copyHint || S.t.copy;
+    } else $('copy').textContent = t.copied;
     setTimeout(() => ($('copy').textContent = S.t.copy), 1800);
   };
 }
@@ -654,6 +676,7 @@ async function loadStats() {
 
 // ───────── checkout (Paddle) ─────────
 function showError(key) {
+  S.errKey = key;
   const el = $('err');
   el.hidden = !key;
   el.textContent = key ? S.t[key] || S.t.payError : '';
@@ -691,8 +714,9 @@ function cleanHandle(raw) {
 }
 async function addWord() {
   showError(null);
-  const word = S.draft.replace(/\s+/g, '').slice(0, 20);
+  const { word, problem } = checkDraft();
   if (!word) return $('word').focus();
+  if (problem) { $('word').focus(); return showError(problem); }
   const handle = cleanHandle($('handle').value);
   if (handle === false) { $('handle').focus(); return showError('badHandle'); }
   if (S.invite) return addGiftWord(word, handle);
