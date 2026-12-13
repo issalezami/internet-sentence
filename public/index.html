@@ -233,10 +233,10 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
   main.wrap>*,.hero>*,.cols>*{min-width:0}
   .band{grid-column:1/-1;grid-row:1;margin:0 0 clamp(8px,1.3vh,14px)}
   .live{grid-column:1;grid-row:2/3;align-self:center}
-  h1{grid-column:1;grid-row:3/10;align-self:center}
-  .sub{grid-column:1;grid-row:10/12;align-self:center;overflow:hidden}
-  .goal{grid-column:1;grid-row:12/17;margin-bottom:clamp(8px,1.3vh,14px)}
-  .side{grid-column:1;grid-row:17/19;margin-bottom:clamp(8px,1.3vh,14px)}
+  h1{grid-column:1;grid-row:3/8;align-self:center}
+  .sub{grid-column:1;grid-row:8/10;align-self:center;overflow:hidden}
+  .goal{grid-column:1;grid-row:10/14;margin-bottom:clamp(8px,1.3vh,14px)}
+  .side{grid-column:1;grid-row:14/19;margin-bottom:clamp(8px,1.3vh,14px)}
   .why{grid-column:1;grid-row:19/22}
   .planet-host{grid-column:2;grid-row:2/12}
   .sentence{grid-column:2;grid-row:12/22}
@@ -270,10 +270,18 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
   .tiers{gap:8px}.tier{min-height:clamp(46px,6.6vh,64px);padding:4px;gap:2px}.tier .ico{width:clamp(18px,2.8vh,28px)}.tier strong{font-size:15px}.tier span{font-size:10.5px}
   .add{min-height:clamp(42px,5.8vh,52px);font-size:18px;box-shadow:5px 5px 0 var(--red)}.add .ico{width:24px}
   #addCard .small,#addCard .note{font-size:11.5px;line-height:1.4}
-  .side{min-height:0;gap:10px;flex:none}
+  .side{min-height:0;gap:8px;flex:none;display:flex;flex-direction:column;overflow:hidden !important}
   .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stats .stat:last-child:nth-child(odd){grid-column:auto}
-  .stat{padding:8px 10px}.stat strong{font-size:19px}.stat span{font-size:11px}.stat .ico{width:22px;top:6px}
-  #topBox{padding:8px 12px;gap:6px;font-size:13px;max-height:15vh;overflow:auto}
+  .stat{padding:6px 10px}.stat strong{font-size:18px}.stat span{font-size:11px}.stat .ico{width:20px;top:5px}
+  /* Top countries: a compact grid of three per row, so the six fit beside the stats. */
+  #topBox{flex:1;min-height:0;padding:7px 12px;gap:5px;font-size:13px;overflow:auto}
+  #topBox .hrow .ico{width:18px}#topBox .h{font-size:13px}
+  #top{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 12px !important}
+  #top>div{gap:2px !important;min-width:0}
+  #top .row{font-size:12.5px !important;gap:4px}
+  #top .row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  #top .row span span{font-size:14px !important}
+  #top .meter{height:3px}
   .why{min-height:0;overflow:auto;padding:10px 14px;gap:4px}
   .why h2{font-size:17px !important}.why p{margin:0;font-size:12.5px;line-height:1.5}.why .bob{width:30px !important}
   .share{min-height:0;overflow:auto;padding:14px 16px;gap:9px;box-shadow:6px 6px 0 var(--mint)}
@@ -289,6 +297,10 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
   .band{padding:1px 0}.flags{font-size:16px}
   #addCard label{font-size:11.5px}
   .tier .ico{display:none}
+  .side{grid-row:14/20 !important}.why{grid-row:20/22 !important}
+  .stat{padding:4px 8px;display:flex;flex-direction:column;justify-content:center}.stat .ico{display:none}.stat strong{font-size:15px}.stat span{font-size:10.5px}
+  .goal{padding:8px 12px;gap:5px}.goal h2{font-size:15px}.gnums strong{font-size:17px}.gbar{height:12px;margin-bottom:14px}
+  #topBox{padding:5px 10px;gap:3px}#top{gap:3px 10px !important}
 }
 </style>
 </head>
