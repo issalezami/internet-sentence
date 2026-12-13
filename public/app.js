@@ -136,6 +136,9 @@ function renderWords(newFrom = Infinity) {
     return gap + wordHtml(w, w.number >= newFrom);
   }).join('');
   tip.refresh();
+  // When the sentence box is shorter than its words (one-screen desktop layout), keep the newest in view.
+  const box = $('sentenceBox');
+  if (box.scrollHeight > box.clientHeight + 4) box.scrollTop = box.scrollHeight;
   renderGoal();
   // The server says which number comes next (numbers skip milestone seats, so it is not total + 1).
   $('nextNo').textContent = '#' + fmt(S.next ?? latestNo() + 1);

@@ -151,3 +151,31 @@ test.describe('the smiling globe', () => {
     await ctx.close();
   });
 });
+
+test.describe('one screen on landscape desktops', () => {
+  for (const [w, h, lang] of [[1440, 900, 'en'], [1366, 657, 'en'], [1920, 1080, 'ar'], [1280, 720, 'ar']] as const) {
+    test(`${w}×${h} ${lang}: nothing below the fold, the key parts in view`, async ({ browser }) => {
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      await page.goto(`/?lang=${lang}`);
+      await expect(page.locator('.globe-tag').first()).toBeVisible({ timeout: 10_000 });
+      const m = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth }));
+      expect(m.h).toBeLessThanOrEqual(h);
+      expect(m.w).toBeLessThanOrEqual(w);
+      for (const sel of ['h1', '#planet', '#sentenceBox', '#goal', '#word', '#addBtn', '#share', 'footer']) {
+        const box = (await page.locator(sel).boundingBox())!;
+        expect(box, sel).not.toBeNull();
+        expect(box.y, sel).toBeGreaterThanOrEqual(0);
+        expect(box.y + Math.min(box.height, 30), sel).toBeLessThanOrEqual(h);
+      }
+      await page.close();
+    });
+  }
+
+  test('phones keep the long page', async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto('/?lang=ar');
+    await expect(page.locator('#addBtn')).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(844);
+    await page.close();
+  });
+});

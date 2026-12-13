@@ -213,6 +213,83 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
 @keyframes tagfloat{from{transform:translateY(0)}to{transform:translateY(-7px)}}
 @media (min-width:900px){.hero{padding-inline-end:min(44%,480px);min-height:440px}.planet-host{position:absolute;top:0;inset-inline-end:0;width:min(44%,480px);margin:0}}
 @media (prefers-reduced-motion:reduce){.globe-tag-in{animation:none}.globe-tag{transition:none}}
+/* ── one screen on landscape desktops: everything visible without scrolling the page ──
+   Only sizes and placement change; the same sections, in the same DOM order, keep working.
+   Three columns: intro, goal, stats and "why" | globe and the live sentence | add a word and share.
+   A panel whose content is taller than its space scrolls inside itself. Phones and tablets keep the long page. */
+@media (min-width:1180px) and (min-height:620px) and (orientation:landscape){
+  body{height:100dvh;overflow:hidden}
+  #root{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+  #root>header,#root>footer,.onlinebar{flex:none}
+  .bar{padding-block:8px}
+  #root>header .wrap,#root>footer .wrap{max-width:1560px}
+  footer .wrap{padding-block:7px !important;font-size:12.5px !important}
+  /* 20 equal rows under the flag band: each panel gets a share of the height, so the three columns
+     stay independent and the page always fits the window. Gaps are margins (row gaps would add up). */
+  main.wrap{flex:1;min-height:0;max-width:1560px;width:100%;position:relative;padding-top:clamp(8px,1.4vh,16px);padding-bottom:clamp(4px,.8vh,10px);
+    display:grid;column-gap:clamp(16px,1.6vw,26px);row-gap:0;
+    grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(330px,.9fr);
+    grid-template-rows:auto repeat(20,minmax(0,1fr))}
+  main.wrap>*,.hero>*,.cols>*{min-width:0}
+  .band{grid-column:1/-1;grid-row:1;margin:0 0 clamp(8px,1.3vh,14px)}
+  .live{grid-column:1;grid-row:2/3;align-self:center}
+  h1{grid-column:1;grid-row:3/10;align-self:center}
+  .sub{grid-column:1;grid-row:10/12;align-self:center;overflow:hidden}
+  .goal{grid-column:1;grid-row:12/17;margin-bottom:clamp(8px,1.3vh,14px)}
+  .side{grid-column:1;grid-row:17/19;margin-bottom:clamp(8px,1.3vh,14px)}
+  .why{grid-column:1;grid-row:19/22}
+  .planet-host{grid-column:2;grid-row:2/12}
+  .sentence{grid-column:2;grid-row:12/22}
+  #addCard{grid-column:3;grid-row:2/16;margin-bottom:clamp(10px,1.6vh,18px)}
+  .share{grid-column:3;grid-row:16/22;margin-inline-end:6px;margin-bottom:6px}
+  .goal,.side,.why{min-height:0;overflow:auto}
+  .hero,.cols{display:contents}
+  .hero #floaters{position:absolute;inset:0;overflow:hidden;opacity:.6;z-index:0}
+  .band{padding:3px 0;border-width:2px 0}.flags{font-size:20px;gap:12px}
+  .live{font-size:12.5px}
+  .onlinebar{padding-block:4px}
+  h1{font-size:clamp(28px,min(4.7vh,3.3vw),60px)}
+  h1 span{margin-top:6px;padding:0 12px 6px;box-shadow:6px 6px 0 var(--red)}
+  .sub{margin:0;font-size:clamp(14px,1.9vh,18px);line-height:1.45}
+  .planet-host{position:relative !important;inset:auto !important;margin:0 auto !important;align-self:center;justify-self:center;
+    width:auto !important;height:min(100%,calc((100vw - 120px) * .36)) !important;max-width:100%}
+  .goal{padding:12px 16px;gap:8px;box-shadow:none}
+  .goal h2{font-size:17px}.goal h2 .ico{width:26px}
+  .gnums{gap:4px 18px}.gnums strong{font-size:21px}.gnums div>span{font-size:11.5px}.gnums .of{font-size:12px}
+  .gbar{height:18px;margin-bottom:16px}.gnext{margin:0;font-size:12.5px}
+  .gseat{padding:6px 10px;font-size:13px}
+  .sentence{min-height:0;overflow:auto;padding:18px 22px;gap:10px;box-shadow:8px 8px 0 var(--gold)}
+  .sentence p{font-size:clamp(15px,2.15vh,22px);line-height:1.65}
+  .sentence .peek{top:6px;right:10px;width:42px}
+  .allBtn{margin-top:auto;min-height:44px;font-size:15px}
+  #addCard{min-height:0;overflow:auto;padding:clamp(10px,1.6vh,16px) 18px;gap:clamp(5px,.9vh,9px);flex:none;width:auto;max-width:none}
+  #addCard h2{font-size:clamp(17px,2.4vh,21px)}
+  #addCard label{font-size:13px}
+  .field,#word{min-height:clamp(34px,5vh,46px);font-size:16px}
+  #word{font-size:clamp(17px,2.4vh,21px)}
+  .tiers{gap:8px}.tier{min-height:clamp(46px,6.6vh,64px);padding:4px;gap:2px}.tier .ico{width:clamp(18px,2.8vh,28px)}.tier strong{font-size:15px}.tier span{font-size:10.5px}
+  .add{min-height:clamp(42px,5.8vh,52px);font-size:18px;box-shadow:5px 5px 0 var(--red)}.add .ico{width:24px}
+  #addCard .small,#addCard .note{font-size:11.5px;line-height:1.4}
+  .side{min-height:0;gap:10px;flex:none}
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stats .stat:last-child:nth-child(odd){grid-column:auto}
+  .stat{padding:8px 10px}.stat strong{font-size:19px}.stat span{font-size:11px}.stat .ico{width:22px;top:6px}
+  #topBox{padding:8px 12px;gap:6px;font-size:13px;max-height:15vh;overflow:auto}
+  .why{min-height:0;overflow:auto;padding:10px 14px;gap:4px}
+  .why h2{font-size:17px !important}.why p{margin:0;font-size:12.5px;line-height:1.5}.why .bob{width:30px !important}
+  .share{min-height:0;overflow:auto;padding:14px 16px;gap:9px;box-shadow:6px 6px 0 var(--mint)}
+  .share h2{font-size:clamp(16px,2.3vh,20px) !important}.share .bob{width:30px !important}
+  .pill{padding:5px 10px}.pill strong{font-size:18px}
+  .msg{padding:8px 10px;font-size:13px;line-height:1.45}
+  .chips{gap:6px}.sh{min-height:34px;padding:0 10px;font-size:13px}
+  .simg img{width:90px}.simg button{min-height:40px;font-size:14px}
+  .share .small{font-size:11.5px}
+  .js .reveal{opacity:1;translate:none}
+}
+@media (min-width:1180px) and (min-height:620px) and (max-height:760px) and (orientation:landscape){
+  .band{padding:1px 0}.flags{font-size:16px}
+  #addCard label{font-size:11.5px}
+  .tier .ico{display:none}
+}
 </style>
 </head>
 <body>
