@@ -88,3 +88,66 @@ test('admin: log in with a session, nothing stored in the page, log out', async 
   await page.reload();
   await expect(page.locator('#loginBox')).toBeVisible(); // and is gone after logout
 });
+
+test.describe('the smiling globe', () => {
+  for (const [width, lang] of [[1366, 'en'], [390, 'ar']] as const) {
+    test(`turns by drag and keys, and a greeting fills the word (${width}px, ${lang})`, async ({ browser }) => {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      const errors = ownErrors(page);
+      await page.goto(`/?lang=${lang}`);
+      const stage = page.locator('.planet-stage');
+      await expect(stage).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('.globe-tag')).toHaveCount(4);
+      await stage.scrollIntoViewIfNeeded();
+      const snap = () => page.locator('.planet-stage canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL().length + ':' + c.toDataURL().slice(-200));
+
+      // Every greeting sits fully inside the screen and can be tapped.
+      for (const box of await page.locator('.globe-tag').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(width);
+        expect(box.height).toBeGreaterThanOrEqual(24);
+      }
+
+      // Drag: the picture changes.
+      const before = await snap();
+      const b = (await stage.boundingBox())!;
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2 + 120, b.y + b.height / 2 + 30, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForTimeout(100);
+      expect(await snap()).not.toBe(before);
+
+      // Keyboard: arrows turn it once focused.
+      await stage.focus();
+      const k0 = await snap();
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(100);
+      expect(await snap()).not.toBe(k0);
+
+      // Pressing «سلام» puts it in the word box, ready to edit before sending.
+      await page.getByRole('button', { name: /سلام/ }).click();
+      await expect(page.locator('#word')).toHaveValue('سلام');
+      await expect(page.locator('#word')).toBeFocused();
+      expect(errors).toEqual([]);
+      await page.close();
+    });
+  }
+
+  test('with reduced motion it stands still but can still be turned by hand', async ({ browser }) => {
+    const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1366, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto('/?lang=en');
+    const canvas = page.locator('.planet-stage canvas');
+    await expect(canvas).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(300);
+    const a = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    await page.waitForTimeout(800);
+    expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(a);   // no spinning on its own
+    await page.locator('.planet-stage').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(100);
+    expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).not.toBe(a);
+    await ctx.close();
+  });
+});

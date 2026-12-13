@@ -849,6 +849,26 @@ async function addFreeWord(word, handle) {
   } catch { setBusy(false); showError('payError'); }
 }
 
+// ───────── the smiling globe at the top ─────────
+// Loaded after the sentence (it is decoration, not the first thing to read). A greeting pressed on the
+// globe goes into the add-word box, where it can still be changed before sending.
+function pickGreeting(word) {
+  $('word').value = word;
+  S.draft = word;
+  renderPreview();
+  sparkle?.();
+  $('addCard').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'center' });
+  setTimeout(() => { $('word').focus({ preventScroll: true }); $('word').select(); }, REDUCED ? 0 : 450);
+}
+function mountGlobe() {
+  const host = $('planet');
+  if (!host || host.dataset.on) return;
+  host.dataset.on = '1';
+  import('./planet.js')
+    .then((m) => m.mountPlanet(host, { onSelect: pickGreeting, label: `${S.t.h1a} ${S.t.h1b}` }))
+    .catch((e) => { console.warn('globe not loaded', e); host.remove(); });
+}
+
 // One key per draft (word + tier): a double click, a second try or a reload reuses the same order.
 function checkoutKey(word, tier) {
   const draft = `${tier}:${word}`;
@@ -1022,16 +1042,8 @@ function setupMotion() {
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
     items.forEach((el) => io.observe(el));
   }
-  // Tap the globe: it spins and sparkles.
-  const globe = $('globe');
-  globe.addEventListener('click', () => { globe.classList.remove('spin'); void globe.offsetWidth; globe.classList.add('spin'); sparkle(); });
   if (REDUCED || !matchMedia('(pointer: fine)').matches) return;
-  // Desktop: the hero icons drift with the mouse, cards tilt towards it in 3D.
-  const orbit = $('orbit');
-  window.addEventListener('pointermove', (e) => {
-    orbit.style.setProperty('--px', (e.clientX / innerWidth - 0.5).toFixed(3));
-    orbit.style.setProperty('--py', (e.clientY / innerHeight - 0.5).toFixed(3));
-  }, { passive: true });
+  // Desktop: cards tilt towards the mouse in 3D.
   document.querySelectorAll('.tilt, .card, .share').forEach((el) => {
     el.classList.add('tilt');
     el.addEventListener('pointermove', (e) => {
@@ -1067,6 +1079,7 @@ function setupMotion() {
   if (S.giftBad) showError('giftBad');
   await Promise.allSettled([loadSentence(), loadStats(), checkMine()]);
   resumeOrder();
+  mountGlobe();
   renderShare();
   schedulePoll();
   setInterval(() => { if (!document.hidden) loadStats(); }, 30000);

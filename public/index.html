@@ -167,9 +167,6 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
 .i3d{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 14px var(--shadow));transition:scale .35s cubic-bezier(.3,1.6,.5,1),rotate .35s cubic-bezier(.3,1.6,.5,1);user-select:none;-webkit-user-drag:none}
 .i3d:hover{scale:1.15;rotate:-8deg}
 .bob{display:inline-block;animation:bob 4.2s ease-in-out infinite}
-.orbit{position:relative;display:flex;align-items:flex-end;gap:10px;height:84px;translate:calc(var(--px,0)*-10px) calc(var(--py,0)*-10px);transition:translate .3s ease-out}
-.orbit .o-globe{width:80px;cursor:pointer}.orbit .o-s{width:40px}
-.orbit .o-dove{animation-delay:-1.2s}.orbit .o-heart{animation-delay:-2.4s}.orbit .o-spark{animation-delay:-.6s}
 .spin{animation:spinY 1.1s cubic-bezier(.3,.7,.3,1)}
 .ico{width:28px;flex:none}
 .hrow{display:flex;align-items:center;gap:12px}
@@ -186,9 +183,6 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
 @keyframes spinY{from{transform:perspective(400px) rotateY(0)}to{transform:perspective(400px) rotateY(360deg)}}
 @keyframes jump{0%{transform:translateY(0) scale(1)}40%{transform:translateY(-14px) scale(1.2) rotate(-10deg)}100%{transform:translateY(0) scale(1)}}
 @keyframes burst{0%{transform:scale(.2) rotate(-30deg);opacity:0}25%{transform:scale(1.25) rotate(8deg);opacity:1}70%{transform:scale(1) rotate(0);opacity:1}100%{transform:scale(1.1) translateY(-40px);opacity:0}}
-@media (min-width:900px){.hero{padding-inline-end:300px}.orbit{position:absolute;top:28px;inset-inline-end:0;width:280px;height:280px;display:block}
-.orbit .o-globe{position:absolute;width:190px;top:40px;inset-inline-start:45px}.orbit .o-s{position:absolute;width:64px}
-.orbit .o-dove{top:0;inset-inline-start:0;translate:calc(var(--px,0)*18px) calc(var(--py,0)*18px)}.orbit .o-heart{bottom:10px;inset-inline-end:0;translate:calc(var(--px,0)*-22px) calc(var(--py,0)*-22px)}.orbit .o-spark{top:10px;inset-inline-end:10px;translate:calc(var(--px,0)*26px) calc(var(--py,0)*26px)}}
 @keyframes caret{0%,100%{opacity:1}50%{opacity:0}}
 @keyframes pop{0%{transform:scale(.3) rotate(-8deg);opacity:0;background:var(--red)}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
 @keyframes drift{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-26px) rotate(4deg)}}
@@ -200,6 +194,25 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:600px){.float{display:none}.sentence{padding:22px 18px}.sentence p{font-size:22px}.t5{font-size:32px}}
   .linkbtn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+/* ── the smiling globe (public/planet.js) ── */
+.planet-host{position:relative;width:min(100%,440px);aspect-ratio:1;margin:8px auto 0;container-type:inline-size}
+.planet::before{content:"";position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(circle,rgba(27,25,30,.12) 1.4px,transparent 1.8px) 0 0/22px 22px,#FFFAF0;-webkit-mask:radial-gradient(closest-side,#000 62%,transparent 100%);mask:radial-gradient(closest-side,#000 62%,transparent 100%);pointer-events:none}
+.planet-stage{position:absolute;inset:0;cursor:grab;outline:none;border-radius:50%;touch-action:none}
+.planet-stage.grabbing{cursor:grabbing}
+.planet-stage:focus-visible{box-shadow:0 0 0 4px var(--gold)}
+.planet-stage canvas{display:block;width:100%;height:100%}
+.globe-tag{position:absolute;left:var(--x);top:var(--y);z-index:1;transform:translate(-50%,-50%) rotate(var(--tilt));padding:0;border:0;background:none;cursor:pointer;font:700 clamp(11px,3.7cqw,19px)/1 'Twemoji Country Flags','Space Grotesk','IBM Plex Sans Arabic','Noto Sans JP',system-ui,sans-serif;color:#1B191E;transition:scale .2s ease-out;white-space:nowrap}
+.globe-tag:hover,.globe-tag:focus-visible{scale:1.07}
+.globe-tag:focus-visible{outline:none}
+.globe-tag:focus-visible .globe-tag-in{outline:3px solid var(--gold);outline-offset:3px}
+.globe-tag-in{position:relative;display:inline-flex;align-items:center;gap:.5em;padding:.55em .85em .6em;background:var(--tag-bg);border:3px solid #1B191E;border-radius:.65em;box-shadow:.22em .26em 0 #1B191E;animation:tagfloat 2.8s ease-in-out var(--delay) infinite alternate}
+.globe-tag-in::after{content:"";position:absolute;bottom:-.42em;width:.7em;height:.7em;background:inherit;border-right:3px solid #1B191E;border-bottom:3px solid #1B191E;transform:rotate(45deg)}
+.tag0 .globe-tag-in::after,.tag2 .globe-tag-in::after{right:22%}
+.tag1 .globe-tag-in::after,.tag3 .globe-tag-in::after{left:22%}
+.globe-flag{font-size:1.05em;line-height:1}
+@keyframes tagfloat{from{transform:translateY(0)}to{transform:translateY(-7px)}}
+@media (min-width:900px){.hero{padding-inline-end:min(44%,480px);min-height:440px}.planet-host{position:absolute;top:0;inset-inline-end:0;width:min(44%,480px);margin:0}}
+@media (prefers-reduced-motion:reduce){.globe-tag-in{animation:none}.globe-tag{transition:none}}
 </style>
 </head>
 <body>
@@ -235,15 +248,10 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
   <main class="wrap">
     <section class="hero">
       <div id="floaters" aria-hidden="true" dir="ltr"></div>
-      <div class="orbit" id="orbit" aria-hidden="true">
-        <span class="bob o-globe"><img class="i3d" id="globe" src="/icons/globe.webp" width="256" height="256" alt="" fetchpriority="high"></span>
-        <span class="bob o-s o-dove"><img class="i3d" src="/icons/dove.webp" width="160" height="160" alt=""></span>
-        <span class="bob o-s o-heart"><img class="i3d" src="/icons/heart.webp" width="160" height="160" alt=""></span>
-        <span class="bob o-s o-spark"><img class="i3d" src="/icons/sparkles.webp" width="160" height="160" alt=""></span>
-      </div>
       <p class="live">● <span data-t="live"></span> <span dir="ltr" id="nextNo"></span></p>
       <h1><span id="h1a" style="all:unset"></span><br><span id="h1b"></span></h1>
       <p class="sub" data-t="sub"></p>
+      <div class="planet-host" id="planet"></div>
     </section>
 
     <div class="band" aria-hidden="true" dir="ltr"><div class="flags" id="flags"></div></div>
