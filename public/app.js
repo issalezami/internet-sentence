@@ -1,4 +1,4 @@
-// The Internet Sentence — live site. Talks to the Worker API (/api/*) and Paddle checkout.
+// The Internet Sentence — live site. Talks to the Worker API (/api/*); paid words go through Creem's hosted checkout.
 import { audio, unlockAudio, startMusic, stopMusic, blip, fanfare, sparkle } from './music.js';
 import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T, GIFT_KEYS, GIFT_T, BOT_BLOCKED, ORDER_KEYS, ORDER_T, TYPE_KEYS, TYPE_T } from './i18n.js';
 import { ensureFlags } from './flags.js';
@@ -13,11 +13,10 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch { re
 const REGIONS = 'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
 // 'XX' = country unknown (the server couldn't tell it from the connection): a globe instead of a flag.
 const flag = (c) => (c === 'XX' ? '🌍' : c && c.length === 2 ? String.fromCodePoint(...c.toUpperCase().split('').map((ch) => 127397 + ch.charCodeAt(0))) : '');
-const PADDLE_LOCALES = new Set(['ar', 'da', 'de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'no', 'pl', 'pt', 'ru', 'sv', 'tr', 'zh-Hans', 'cs', 'hu', 'uk', 'id', 'th', 'vi']);
 
 const S = {
   lang: 'en', t: {}, tier: 0, freeUsed: false, country: 'XX', draft: '', words: [], total: 0, stats: null, cfg: null,
-  mine: null, orderId: null, busy: false, paddleReady: false,
+  mine: null, orderId: null, busy: false,
 };
 
 // ───────── language ─────────
@@ -494,7 +493,6 @@ $('tiers').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tier]');
   if (!b || b.disabled) return;
   S.tier = Number(b.dataset.tier);
-  if (S.tier) loadPaddle().catch(() => {});   // warm up the checkout while the visitor types
   renderTiers();
 });
 $('word').addEventListener('input', (e) => { S.draft = e.target.value; renderPreview(); });
@@ -678,7 +676,7 @@ async function loadStats() {
   } catch {}
 }
 
-// ───────── checkout (Paddle) ─────────
+// ───────── checkout (Creem) ─────────
 function showError(key) {
   S.errKey = key;
   const el = $('err');
@@ -692,36 +690,6 @@ function showBotError(code) {
   if (code) $('err').textContent += ` (${code})`;
 }
 function setBusy(b) { S.busy = b; $('addBtn').disabled = b; renderTiers(); }
-
-// Paddle's script (~100 KB) is loaded only when someone may pay: a paid tier chosen, or the add button
-// pressed on one. Free visitors never download it.
-let paddleLoading = null;
-function loadPaddle() {
-  if (window.Paddle) return Promise.resolve();
-  return (paddleLoading ??= new Promise((ok, fail) => {
-    const sc = document.createElement('script');
-    sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
-    sc.onload = ok;
-    sc.onerror = () => { paddleLoading = null; fail(new Error('paddle')); };
-    document.head.appendChild(sc);
-  }));
-}
-function initPaddle() {
-  if (S.paddleReady || !S.cfg?.paddleToken || !window.Paddle) return;
-  window.Paddle.Environment.set(S.cfg.paddleEnv === 'production' ? 'production' : 'sandbox');
-  window.Paddle.Initialize({
-    token: S.cfg.paddleToken,
-    eventCallback: (ev) => {
-      if (ev.name === 'checkout.completed') {
-        // Paid: kept until the word lands, so a reload or a closed tab can pick the order up again.
-        store.set('pendingOrder', JSON.stringify({ id: S.orderId, at: Date.now() }));
-        window.Paddle.Checkout.close(); waitForWord();
-      }
-      if (ev.name === 'checkout.closed' && S.busy && !S.waiting) setBusy(false);
-    },
-  });
-  S.paddleReady = true;
-}
 
 // Same rule as the server: letters of any script, digits, _ and . — up to 24, no spaces or links.
 function cleanHandle(raw) {
@@ -738,9 +706,7 @@ async function addWord() {
   if (handle === false) { $('handle').focus(); return showError('badHandle'); }
   if (S.invite) return addGiftWord(word, handle);
   if (S.tier === 0) return addFreeWord(word, handle);
-  try { await loadPaddle(); } catch {}
-  initPaddle();
-  if (!S.paddleReady) return showError('notReady');
+  if (!S.cfg?.payments) return showError('notReady');
   if (S.busy) return;                         // a checkout is already opening or open
   setBusy(true);
   try {
@@ -757,16 +723,13 @@ async function addWord() {
     }
     store.set('handle', handle || '');
     S.orderId = data.orderId;
-    window.Paddle.Checkout.open({
-      items: [{ priceId: data.priceId, quantity: 1 }],
-      customData: { order_id: data.orderId },
-      settings: { displayMode: 'overlay', theme: ['paper', 'desert', 'rose'].includes(theme()) ? 'light' : 'dark', locale: PADDLE_LOCALES.has(S.lang) ? S.lang : S.lang === 'zh' ? 'zh-Hans' : 'en' },
-    });
+    if (data.paid) return waitForWord();     // this draft was already paid for: just show its word
+    // Creem's page takes the payment, then sends the visitor back to /?paid=<order id>.
+    location.href = data.checkoutUrl;
   } catch { setBusy(false); showError('payError'); }
 }
 $('addBtn').onclick = () => { unlockAudio(); addWord(); };
 
-/** After payment, Paddle tells our server by webhook. We wait for the word to exist (usually 1–5 s). */
 /** Your word is in the sentence (free or paid): show it, celebrate, invite sharing. */
 async function wordLanded(d) {
   if (d.country) S.country = d.country;      // the server's answer is the truth
@@ -884,7 +847,7 @@ function checkoutKey(word, tier) {
 }
 function forgetPendingOrder() { store.set('pendingOrder', ''); store.set('checkoutKey', ''); }
 
-/** After payment, Paddle tells our server by webhook. We wait for the word to exist (usually 1–5 s). */
+/** After payment, Creem tells our server by webhook. We wait for the word to exist (usually 1–5 s). */
 async function waitForWord(tries = 30) {
   if (!S.orderId) return;
   S.waiting = true;
@@ -918,6 +881,25 @@ function showStatus(text, check = false) {
     el.append(b);
   }
 }
+/**
+ * Back from Creem's checkout on /?paid=<order id> (Creem adds its own ids after it). The page keeps the
+ * order until its word lands, cleans the address bar, and waits for the webhook.
+ */
+function returnFromCheckout() {
+  const q = new URLSearchParams(location.search);
+  const id = q.get('paid');
+  if (id === null) return false;
+  for (const k of ['paid', 'checkout_id', 'order_id', 'customer_id', 'subscription_id', 'product_id', 'request_id', 'signature']) q.delete(k);
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  if (!/^[0-9a-f]{32}$/.test(id)) return false;
+  store.set('pendingOrder', JSON.stringify({ id, at: Date.now() }));
+  S.orderId = id;
+  waitForWord();
+  return true;
+}
+// Back from Creem with the browser's back button: the page comes from the cache with the button still busy.
+window.addEventListener('pageshow', (e) => { if (e.persisted && S.busy && !S.waiting) setBusy(false); });
+
 /** A payment started before a reload or on another visit: finish it here. */
 async function resumeOrder() {
   let p = null;
@@ -1079,11 +1061,10 @@ function setupMotion() {
   renderTiers();
   if (S.giftBad) showError('giftBad');
   await Promise.allSettled([loadSentence(), loadStats(), checkMine()]);
-  resumeOrder();
+  if (!returnFromCheckout()) resumeOrder();
   mountGlobe();
   renderShare();
   schedulePoll();
   setInterval(() => { if (!document.hidden) loadStats(); }, 30000);
   if (new URLSearchParams(location.search).get('gold')) setTimeout(takeSeat, 400);   // from an open seat on /sentence
-  window.addEventListener('load', initPaddle);
 })();

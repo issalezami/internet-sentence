@@ -1,13 +1,13 @@
 // Word and counter integrity: one count source, a change feed with a version, atomic claims, fresh caches.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { env } from 'cloudflare:test';
-import { ADMIN, api, browser, json, paddleEvent, resetSentence, seedWords, sql, txnEvent } from './helpers';
+import { ADMIN, api, browser, json, creemEvent, resetSentence, seedWords, sql, checkoutEvent, moneyBackEvent } from './helpers';
 
 const setSeq = (n: number) => env.DB.prepare(`UPDATE sqlite_sequence SET seq = ?1 WHERE name = 'words'`).bind(n).run();
 async function paidGold(word = 'gold') {
   const b = await browser();
   const { orderId } = await json(b.post('/api/orders', { word, tier: 10 }));
-  await paddleEvent(txnEvent('transaction.completed', orderId, 'txn_' + orderId.slice(0, 12), 'pri_test_10'));
+  await creemEvent(checkoutEvent(orderId, 'txn_' + orderId.slice(0, 12), 'prod_test_10'));
   return (await json(api.get(`/api/orders/${orderId}`))).number as number;
 }
 

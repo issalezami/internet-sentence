@@ -1,7 +1,7 @@
 // Baseline flows: paid words, gift links, refunds, share pages. Kept green through the refactor.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { env } from 'cloudflare:test';
-import { ADMIN, api, browser, json, paddleEvent, resetSentence, seedWords, sql, txnEvent } from './helpers';
+import { ADMIN, api, browser, json, creemEvent, resetSentence, seedWords, sql, checkoutEvent, moneyBackEvent } from './helpers';
 
 async function order(tier: 5 | 10, word = 'paid') {
   const b = await browser();
@@ -9,7 +9,7 @@ async function order(tier: 5 | 10, word = 'paid') {
   expect(r.status).toBe(200);
   return (await r.json<any>()).orderId as string;
 }
-const price = (tier: number) => (tier === 10 ? 'pri_test_10' : 'pri_test_5');
+const price = (tier: number) => (tier === 10 ? 'prod_test_10' : 'prod_test_5');
 
 describe('paid words', () => {
   beforeEach(() => resetSentence(0));
@@ -18,7 +18,7 @@ describe('paid words', () => {
     await seedWords([{ number: 2 }, { number: 3 }]);
     await env.DB.prepare(`UPDATE sqlite_sequence SET seq = 3 WHERE name = 'words'`).run();
     const id = await order(10, 'gold');
-    const r = await paddleEvent(txnEvent('transaction.completed', id, 'txn_a1', price(10)));
+    const r = await creemEvent(checkoutEvent(id, 'txn_a1', price(10)));
     expect(r.status).toBe(200);
     const st = await json(api.get(`/api/orders/${id}`));
     expect(st.status).toBe('completed');
@@ -28,33 +28,33 @@ describe('paid words', () => {
   it('a big word takes the next ordinary place', async () => {
     await seedWords([{ number: 1, tier: 10 }]);
     const id = await order(5);
-    await paddleEvent(txnEvent('transaction.completed', id, 'txn_b1', price(5)));
+    await creemEvent(checkoutEvent(id, 'txn_b1', price(5)));
     expect((await json(api.get(`/api/orders/${id}`))).number).toBe(2);
   });
 
   it('the same event twice makes one word', async () => {
     const id = await order(5);
-    const ev = txnEvent('transaction.completed', id, 'txn_c1', price(5));
-    await paddleEvent(ev); await paddleEvent(ev);
+    const ev = checkoutEvent(id, 'txn_c1', price(5));
+    await creemEvent(ev); await creemEvent(ev);
     expect((await sql(`SELECT COUNT(*) AS n FROM words WHERE order_id = ?1`, id))[0].n).toBe(1);
   });
 
   it('a price that does not match the tier makes no word', async () => {
     const id = await order(10);
-    await paddleEvent(txnEvent('transaction.completed', id, 'txn_d1', price(5)));
+    await creemEvent(checkoutEvent(id, 'txn_d1', price(5)));
     expect((await json(api.get(`/api/orders/${id}`))).status).toBe('failed');
   });
 
   it('rejects a bad signature', async () => {
-    const r = await api.post('/api/paddle/webhook', { event_type: 'transaction.completed' }, { 'paddle-signature': 'ts=1;h1=00' });
+    const r = await api.post('/api/creem/webhook', { eventType: 'checkout.completed' }, { 'creem-signature': '00' });
     expect(r.status).toBe(401);
   });
 
   it('an approved refund hides the word and keeps it out', async () => {
     const id = await order(5);
-    await paddleEvent(txnEvent('transaction.completed', id, 'txn_e1', price(5)));
+    await creemEvent(checkoutEvent(id, 'txn_e1', price(5)));
     const n = (await json(api.get(`/api/orders/${id}`))).number;
-    await paddleEvent({ event_id: 'evt_r1', event_type: 'adjustment.created', data: { action: 'refund', status: 'approved', transaction_id: 'txn_e1' } });
+    await creemEvent(moneyBackEvent('txn_e1'));
     expect((await sql(`SELECT hidden FROM words WHERE number = ?1`, n))[0].hidden).toBe(1);
     const restore = await api.post('/api/admin/hide', { number: n, hidden: false }, ADMIN);
     expect(restore.status).toBe(409);

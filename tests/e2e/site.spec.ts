@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Requests to outside hosts (Paddle, fonts, Turnstile) fail in an offline test run; only our own errors count.
+// Requests to outside hosts (Creem, fonts, Turnstile) fail in an offline test run; only our own errors count.
 function ownErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -21,6 +21,18 @@ test('home page loads without errors and shows the sentence', async ({ page }) =
   await page.goto('/?lang=en');
   await expect(page.locator('#words')).toBeAttached();
   await expect(page.locator('#addBtn')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('back from the Creem checkout: the address bar is cleaned and the page waits for the word', async ({ page }) => {
+  const errors = ownErrors(page);
+  const id = 'ab'.repeat(16);
+  const asked: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/orders/')) asked.push(r.url()); });
+  await page.goto(`/?lang=en&paid=${id}&checkout_id=ch_1&order_id=ord_1&signature=x`);
+  await expect(page).toHaveURL(/\/\?lang=en$/);
+  await expect(page.locator('#err')).toBeVisible();
+  await expect.poll(() => asked.some((u) => u.endsWith(`/api/orders/${id}`))).toBe(true);
   expect(errors).toEqual([]);
 });
 

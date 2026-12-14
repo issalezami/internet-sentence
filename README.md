@@ -3,7 +3,7 @@
 العالم كله يكتب جملة واحدة: كل زائر يضيف كلمة.
 
 - الكلمة العادية مجانية، واحدة لكل جهاز.
-- الكلمة الكبيرة $5، والذهبية $10. الدفع مرة واحدة عبر Paddle.
+- الكلمة الكبيرة $5، والذهبية $10. الدفع مرة واحدة عبر Creem.
 - الأرقام 1 و100 و1,000 و10,000 و100,000 و1,000,000 محجوزة لكلمات ذهبية مدفوعة.
 - الموقع بـ 25 لغة و6 ثيمات، وفيه صوت وبحث وخريطة ومشاركة.
 - لوحة إدارة، وشركاء، وروابط هدايا.
@@ -17,8 +17,8 @@
 | قاعدة البيانات | Cloudflare D1 (`sentence-db`)، والترحيلات في `worker/migrations` |
 | الكاش | ذاكرة كل نسخة من الخادم + KV لصفحات الجملة المكتملة، مخزّنة بحسب نسخة كل صفحة |
 | المباشر | Durable Object `Presence` (WebSocket): عدد المتواجدين، ومع `LIVE_PUSH=on` يدفع رقم النسخة الجديدة |
-| مهمة كل ساعة | إغلاق الطلبات غير المدفوعة، ومطابقة المدفوعات مع Paddle (عند وجود `PADDLE_API_KEY`)، وتطبيق سياسة الاحتفاظ |
-| الدفع | Paddle Billing (Merchant of Record) |
+| مهمة كل ساعة | إغلاق الطلبات غير المدفوعة، وسؤال Creem عن الطلبات التي لم يصلها إشعار، وتطبيق سياسة الاحتفاظ |
+| الدفع | Creem (Merchant of Record)، صفحة دفع مستضافة |
 | النشر | GitHub ← Cloudflare Workers Builds (الدفع إلى `main` ينشر تلقائياً) |
 
 ### وحدات الخادم
@@ -29,7 +29,7 @@
 | `numbering.ts` | المقاعد الذهبية والرقم التالي، داخل SQL |
 | `moderation.ts` | قواعد الكلمة والاسم (NFC، الأحرف كما يراها الناس، الكلمات المسيئة، الروابط) |
 | `cache.ts` | النسخة، سجل التغييرات، الإجمالي من `country_counts`، صفحات الجملة، النظرة العامة |
-| `payments.ts` | توقيع Paddle، سجل الأحداث، الاسترداد والنزاعات، المطابقة |
+| `payments.ts` | جلسة الدفع وتوقيع Creem، سجل الأحداث، الاسترداد والنزاعات، المطابقة |
 | `security.ts`, `turnstile.ts` | الأجهزة، التحقق البشري، حدود المعدل، جلسات الإدارة، سجل الإدارة، فحص الإعدادات |
 | `partners.ts` | الشركاء وروابط الهدايا |
 | `search.ts`, `share.ts`, `admin.ts`, `presence.ts` | البحث، روابط `/w/123`، أرقام الإدارة، المتواجدون والدفع المباشر |
@@ -60,9 +60,9 @@ GitHub Actions (`.github/workflows/ci.yml`) يشغّل كل الفحوص على 
 | `GET /api/sentence?since=V` | ما تغيّر بعد النسخة V: كلمات جديدة في أي مكان، و`removed`، و`reset` (`?after=N` باقٍ للصفحات القديمة) |
 | `GET /api/stats`, `/api/overview`, `/api/chunk/:p[?v=]`, `/api/search` | العدادات، الخريطة، صفحات الجملة (مخزّنة بنسختها)، البحث |
 | `POST /api/free` | كلمة مجانية (جهاز + Turnstile + حدود) |
-| `POST /api/orders` | طلب دفع (مع `checkoutKey` لمنع الطلب المزدوج) |
+| `POST /api/orders` | طلب دفع يعيد `checkoutUrl` لصفحة Creem (مع `checkoutKey` لمنع الطلب المزدوج) |
 | `GET /api/orders/:id` | `state`: pending / stuck / failed / completed / refunded / partially_refunded / disputed |
-| `POST /api/paddle/webhook` | من Paddle فقط (موقّع، ومسجّل في `payment_events`) |
+| `POST /api/creem/webhook` | من Creem فقط (موقّع بـ `creem-signature`، ومسجّل في `payment_events`) |
 | `GET /api/invite/:code`, `POST /api/invite/redeem` | روابط الهدايا |
 | `POST /api/admin/login` / `logout`، و`GET /api/admin/*` | الإدارة (جلسة HttpOnly + CSRF) |
 | `GET /w/:رقم` | رابط مشاركة كلمة |

@@ -43,8 +43,8 @@ export async function adminPartners(env: Env) {
   const [partners, invites] = await env.DB.batch([
     env.DB.prepare(`SELECT p.slug, p.name, p.created_at, p.visits,
         (SELECT COUNT(*) FROM words WHERE ref = p.slug AND hidden = 0 AND order_id NOT LIKE 'invite_%') AS words,
-        (SELECT COUNT(*) FROM orders WHERE ref = p.slug AND status = 'completed' AND paddle_txn_id IS NOT NULL AND refunded_at IS NULL) AS sales,
-        (SELECT COALESCE(SUM(tier), 0) FROM orders WHERE ref = p.slug AND status = 'completed' AND paddle_txn_id IS NOT NULL AND refunded_at IS NULL) AS usd
+        (SELECT COUNT(*) FROM orders WHERE ref = p.slug AND status = 'completed' AND pay_txn_id IS NOT NULL AND refunded_at IS NULL) AS sales,
+        (SELECT COALESCE(SUM(tier), 0) FROM orders WHERE ref = p.slug AND status = 'completed' AND pay_txn_id IS NOT NULL AND refunded_at IS NULL) AS usd
       FROM partners AS p ORDER BY p.created_at DESC`),
     env.DB.prepare(`SELECT i.code, i.partner, i.created_at, i.expires_at, i.used_at, i.revoked, i.word_number, w.word
       FROM invites AS i LEFT JOIN words AS w ON w.number = i.word_number ORDER BY i.created_at DESC`),

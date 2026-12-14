@@ -1,5 +1,5 @@
 // The Internet Sentence — one Cloudflare Worker serves the site (./public) and the API (/api/*).
-// Database: D1 (sentence-db). Cache: KV (sentence-cache). Payments: Paddle Billing.
+// Database: D1 (sentence-db). Cache: KV (sentence-cache). Payments: Creem (merchant of record).
 
 import type { Env } from './env';
 import { HttpError, json, randomId } from './http';
@@ -57,7 +57,7 @@ export default {
     const cutoff = new Date(Date.now() - 24 * 3600_000).toISOString();
     await env.DB.prepare(`UPDATE orders SET status = 'failed' WHERE status = 'created' AND created_at < ?1`).bind(cutoff).run();
     // The change log only serves readers a few minutes behind; a month is plenty.
-    // Missed webhooks: ask Paddle for paid orders still waiting here (only with PADDLE_API_KEY set).
+    // Missed webhooks: ask Creem about the checkouts of orders still waiting here.
     try { console.log('reconcile', JSON.stringify(await reconcile(env))); } catch (e) { console.error('reconcile failed', e); }
     await retention(env);
   },

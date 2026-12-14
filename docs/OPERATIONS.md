@@ -4,11 +4,11 @@
 
 ## 1. البيئات والأسرار
 
-| البيئة | قاعدة البيانات | الأسرار | Paddle |
+| البيئة | قاعدة البيانات | الأسرار | Creem |
 |---|---|---|---|
-| محلي (`npm run dev`) | D1 محلية داخل `.wrangler/` | ملف `.dev.vars` (لا يُرفع إلى GitHub) | Sandbox أو بدون |
-| اختبارات (`npm test`) | D1 جديدة لكل ملف اختبار | قيم اختبار ثابتة في `vitest.config.mts` | محاكاة فقط |
-| الإنتاج | `sentence-db` | Cloudflare → Workers → internet-sentence → Settings → Variables (نوع **Secret**) | Production |
+| محلي (`npm run dev`) | D1 محلية داخل `.wrangler/` | ملف `.dev.vars` (لا يُرفع إلى GitHub) | وضع الاختبار (`creem_test_`) أو بدون |
+| اختبارات (`npm test`) | D1 جديدة لكل ملف اختبار | قيم اختبار ثابتة في `vitest.config.mts` | محاكاة فقط (Creem وهمي داخل الاختبار) |
+| الإنتاج | `sentence-db` | Cloudflare → Workers → internet-sentence → Settings → Variables (نوع **Secret**) | مفتاح حقيقي |
 
 قواعد ثابتة:
 
@@ -19,20 +19,18 @@
 الإعدادات:
 
 - **أسرار (Secret):**
-  - `PADDLE_WEBHOOK_SECRET`
+  - `CREEM_API_KEY` (مفتاح يبدأ بـ `creem_test_` = وضع الاختبار)
+  - `CREEM_WEBHOOK_SECRET`
   - `TURNSTILE_SECRET`
   - `IP_SALT` (32 حرفاً عشوائياً أو أكثر)
   - `ADMIN_PAGE_PASSWORD` (16 حرفاً أو أكثر)
-  - `PADDLE_API_KEY` (اختياري، للقراءة فقط. يشغّل المطابقة الساعية للمدفوعات)
 - **نصوص عامة (Text):**
-  - `PADDLE_ENV`
-  - `PADDLE_CLIENT_TOKEN`
-  - `PADDLE_PRICE_5`
-  - `PADDLE_PRICE_10`
+  - `CREEM_PRODUCT_5`
+  - `CREEM_PRODUCT_10`
   - `TURNSTILE_SITE_KEY`
   - `SITE_URL`
   - `CONTACT_EMAIL`
-- **يُحذف:** `ADMIN_TOKEN`، وهو الاسم القديم لكلمة مرور الإدارة.
+- **يُحذف:** `ADMIN_TOKEN`، وهو الاسم القديم لكلمة مرور الإدارة، وكل متغيرات `PADDLE_*` بعد الانتقال إلى Creem.
 
 ## 2. ترحيلات قاعدة البيانات
 
@@ -102,8 +100,8 @@ npx wrangler d1 export sentence-db --remote --output=backup-$(date +%F).sql
 ## 6. بعد الإطلاق: ما يُراقَب
 
 - **صفحة الإدارة:**
-  - «مدفوعات تحتاج تدخّلاً»: دفع مكرر لكلمة واحدة يُسترد من Paddle. ويظهر هناك أيضاً كل نزاع وكل استرداد جزئي.
-  - «آخر حدث من Paddle»: إذا مرّ وقت طويل بلا أحداث، والمبيعات متوقعة، فتحقق من رابط الـ webhook في Paddle.
+  - «مدفوعات تحتاج تدخّلاً»: دفع مكرر لكلمة واحدة يُسترد من لوحة Creem. ويظهر هناك أيضاً كل نزاع وكل استرداد جزئي.
+  - «آخر حدث دفع»: إذا مرّ وقت طويل بلا أحداث، والمبيعات متوقعة، فتحقق من رابط الـ webhook في Creem (`/api/creem/webhook`).
 - **سجلات Worker (Observability):**
   - ابحث عن `trace` لأي خطأ أبلغ عنه مستخدم، فهو الرقم الذي يظهر له.
   - `csp-report` يبيّن ما كانت سياسة المحتوى ستمنعه، قبل تفعيلها.

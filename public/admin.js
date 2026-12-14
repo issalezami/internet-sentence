@@ -54,11 +54,11 @@ function handle(e) { if (e.status === 401 || e.status === 429) { csrf = ''; show
 const SETTING_AR = {
   TURNSTILE_SECRET: 'مفتاح Turnstile السري غير موجود (Secret).',
   TURNSTILE_SITE_KEY: 'مفتاح Turnstile العام غير موجود (Text).',
-  PADDLE_WEBHOOK_SECRET: 'سر Paddle Webhook غير موجود (Secret).',
-  PADDLE_CLIENT_TOKEN: 'رمز Paddle للعميل غير موجود (Text).',
-  PADDLE_PRICE_5: 'رقم سعر الكلمة الكبيرة ($5) غير موجود (Text).',
-  PADDLE_PRICE_10: 'رقم سعر الكلمة الذهبية ($10) غير موجود (Text).',
-  PADDLE_ENV: 'الدفع ليس على وضع production.',
+  CREEM_API_KEY: 'مفتاح Creem API غير موجود (Secret).',
+  CREEM_LIVE: 'مفتاح Creem تجريبي (creem_test_): ضع المفتاح الحقيقي في CREEM_API_KEY لتقبل دفعات حقيقية.',
+  CREEM_WEBHOOK_SECRET: 'سر Creem Webhook غير موجود (Secret).',
+  CREEM_PRODUCT_5: 'رقم منتج الكلمة الكبيرة ($5) في Creem غير موجود (Text).',
+  CREEM_PRODUCT_10: 'رقم منتج الكلمة الذهبية ($10) في Creem غير موجود (Text).',
   IP_SALT: 'IP_SALT قصير أو غير موجود: اجعله Secret من 32 حرفاً عشوائياً أو أكثر.',
   ADMIN_PAGE_PASSWORD: 'كلمة مرور الإدارة أقصر من 16 حرفاً: غيّر ADMIN_PAGE_PASSWORD (Secret) إلى 16 حرفاً أو أكثر.',
   ADMIN_TOKEN: 'المتغير القديم ADMIN_TOKEN ما زال موجوداً: احذفه من Cloudflare (ADMIN_PAGE_PASSWORD يكفي).',
@@ -68,10 +68,10 @@ const SETTING_AR = {
 };
 async function renderAlerts(p = {}) {
   const items = [];
-  if (p.duplicatePayments) items.push(`${fmt(p.duplicatePayments)} دفع مكرر لكلمة واحدة — استرده من Paddle.`);
+  if (p.duplicatePayments) items.push(`${fmt(p.duplicatePayments)} دفع مكرر لكلمة واحدة — استرده من Creem.`);
   if (p.disputed) items.push(`${fmt(p.disputed)} نزاع بنكي — الكلمة موقوفة حتى يُحسم.`);
   if (p.partiallyRefunded) items.push(`${fmt(p.partiallyRefunded)} استرداد جزئي — الكلمة باقية.`);
-  if (p.unmatched) items.push(`${fmt(p.unmatched)} حدث من Paddle لم يطابق أي طلب — راجع سجلات Worker.`);
+  if (p.unmatched) items.push(`${fmt(p.unmatched)} حدث من Creem لم يطابق أي طلب — راجع سجلات Worker.`);
   try {
     const h = await api('/admin/health');
     for (const c of h.checks.filter((c) => !c.ok && !c.optional)) items.push(SETTING_AR[c.key] || `${c.key}: ${c.note}`);
@@ -116,8 +116,8 @@ function card(k, v, sub = '', cls = '') {
 function renderSummary(s) {
   const w = s.words, m = s.money;
   const pill = $('envPill');
-  pill.textContent = s.paddleEnv === 'production' ? 'الدفع: حقيقي' : 'الدفع: تجريبي';
-  pill.className = 'pill ' + (s.paddleEnv === 'production' ? 'live' : 'test');
+  pill.textContent = s.payEnv === 'live' ? 'الدفع: حقيقي' : 'الدفع: تجريبي';
+  pill.className = 'pill ' + (s.payEnv === 'live' ? 'live' : 'test');
 
   $('wordCards').replaceChildren(
     card('كلمات في الجملة', fmt(w.visible), `آخر رقم #${fmt(w.last)}`),
@@ -133,7 +133,7 @@ function renderSummary(s) {
     card('إجمالي المبيعات', usd(m.gross), `${fmt(m.orders)} عملية دفع`, 'gold'),
     card('المُسترد', usd(m.refunded), `${fmt(m.refunds)} استرداد`),
     card('الصافي قبل الرسوم', usd(m.net)),
-    card('رسوم Paddle (تقديري)', usd(m.fees)),
+    card('رسوم Creem (تقديري)', usd(m.fees)),
     card('المتوقع وصوله لك', usd(m.payout), 'تقديري', 'mint'),
     card('مبيعات اليوم', usd(m.today)),
     card('دفع لم يكتمل', fmt(s.abandoned7d), 'آخر 7 أيام'),

@@ -34,7 +34,7 @@ for (const l of langs) {
   if (l === 'en') continue;
   const t = load(l);
   for (const k of Object.keys(en.ui)) if (!t.ui?.[k]) problems.push(`${l}: ui.${k} missing`);
-  if (kind(t.mor ?? '') !== 'box' || !t.mor.includes('Paddle.com')) problems.push(`${l}: mor`);
+  if (kind(t.mor ?? '') !== 'box' || !t.mor.includes('Creem')) problems.push(`${l}: mor`);
   for (const p of PAGES) {
     const a = en[p], b = t[p] ?? [];
     if (a.length !== b.length) { problems.push(`${l}.${p}: ${b.length} blocks, English has ${a.length}`); continue; }

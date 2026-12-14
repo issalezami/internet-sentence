@@ -1,4 +1,4 @@
-# Checks every push and pull request. Read-only: no deploy step, no Cloudflare or Paddle secrets.
+# Checks every push and pull request. Read-only: no deploy step, no Cloudflare or Creem secrets.
 # Deploys stay with Cloudflare Workers Builds on main.
 name: CI
 on:

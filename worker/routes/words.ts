@@ -7,6 +7,7 @@ import { parseWordInput } from '../moderation';
 import { NEXT_PLAIN } from '../numbering';
 import { REF_SQL, parseRef } from '../partners';
 import { search } from '../search';
+import { paymentsReady } from '../payments';
 import { deviceCookie, deviceHash, freeUsed, limit, readDevice, requireHuman } from '../security';
 
 export async function wordRoutes(req: Request, env: Env, url: URL, path: string, method: string): Promise<Response | null> {
@@ -18,9 +19,7 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
   if (method === 'GET' && path === '/config') {
     const dev = readDevice(req);
     return json({
-      paddleEnv: env.PADDLE_ENV === 'production' ? 'production' : 'sandbox',
-      paddleToken: env.PADDLE_CLIENT_TOKEN ?? null,
-      prices: { 5: env.PADDLE_PRICE_5 ?? null, 10: env.PADDLE_PRICE_10 ?? null },
+      payments: paymentsReady(env),
       turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
       freeUsed: dev.known ? await freeUsed(env, dev.id) : false,
       siteUrl: env.SITE_URL || url.origin,

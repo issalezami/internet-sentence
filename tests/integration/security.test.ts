@@ -105,7 +105,7 @@ describe('configuration check', () => {
     const s = await session(await login());
     const r = await json(adminFetch('/api/admin/health', s));
     expect(r.checks.find((c: any) => c.key === 'TURNSTILE_SECRET').ok).toBe(false);
-    expect(r.checks.find((c: any) => c.key === 'PADDLE_WEBHOOK_SECRET').ok).toBe(true);
+    expect(r.checks.find((c: any) => c.key === 'CREEM_WEBHOOK_SECRET').ok).toBe(true);
     expect(JSON.stringify(r)).not.toContain('test-webhook-secret');
   });
 });
