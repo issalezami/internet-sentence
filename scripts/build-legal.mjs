@@ -20,7 +20,9 @@ const langs = ORDER.filter((l) => available.has(l));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const kind = (s) => (s.startsWith('## ') ? 'h' : s.startsWith('- ') ? 'li' : s.startsWith('> ') ? 'box' : 'p');
 const links = (s) => [...s.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]).join(' ');
+const SITE = 'https://theinternetsentence.xyz';
 const pageHref = (lang, page) => (lang === 'en' ? `/${page}` : `/${lang}/${page}`);
+const absHref = (lang, page) => SITE + pageHref(lang, page);
 const nativeName = (l) => {
   const n = new Intl.DisplayNames([l], { type: 'language' }).of(l);
   return n.charAt(0).toLocaleUpperCase(l) + n.slice(1);
@@ -75,7 +77,7 @@ for (const lang of langs) {
   for (const page of PAGES) {
     const blocks = page === 'privacy' ? t[page] : [t.mor, ...t[page]];
     const options = langs.map((l) => `<option value="${pageHref(l, page)}"${l === lang ? ' selected' : ''}>${esc(nativeName(l))}</option>`).join('');
-    const alternates = langs.map((l) => `<link rel="alternate" hreflang="${l}" href="${pageHref(l, page)}">`).join('\n');
+    const alternates = `<link rel="canonical" href="${absHref(lang, page)}">\n` + langs.map((l) => `<link rel="alternate" hreflang="${l}" href="${absHref(l, page)}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${absHref('en', page)}">`;
     const html = `<!doctype html>
 <html lang="${lang}" dir="${dir}">
 <head>

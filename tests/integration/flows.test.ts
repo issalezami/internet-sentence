@@ -85,7 +85,11 @@ describe('pages and old links', () => {
     await env.DB.prepare(`UPDATE sqlite_sequence SET seq = 1 WHERE name = 'words'`).run();
     const ok = await api.get('/w/1');
     expect(ok.status).toBe(200);
-    expect(await ok.text()).toContain('peace');
+    const body = await ok.text();
+    expect(body).toContain('peace');
+    // share pages must not be indexed (they redirect people to /sentence)
+    expect(ok.headers.get('x-robots-tag')).toContain('noindex');
+    expect(body).toContain('name="robots" content="noindex');
     const missing = await api.get('/w/99');
     expect(missing.status).toBe(302);
   });
