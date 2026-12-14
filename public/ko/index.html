@@ -127,6 +127,22 @@ h1 span{display:inline-block;margin-top:10px;background:var(--gold);color:var(--
 /* ── share image ── */
 .simg{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
 .simg img{width:150px;height:auto;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--gold)}
+.simg img{cursor:pointer}
+#cardDlg{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:3px solid var(--ink);background:var(--panel,#1F1C17);color:var(--ink);box-shadow:10px 10px 0 var(--gold);overflow:auto}
+#cardDlg::backdrop{background:rgba(10,9,7,.72)}
+#cardDlg .in{position:relative;padding:20px;display:flex;flex-direction:column;gap:12px}
+#cardX{position:absolute;top:8px;inset-inline-end:8px;width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:30px;line-height:1;cursor:pointer}
+#cardDlg h2{margin:0;padding-inline-end:44px;font-size:24px;line-height:1.2}
+#cardDlg p{margin:0;color:var(--muted);font-size:15px}
+#cardImg{width:100%;max-width:min(360px,42dvh);align-self:center;height:auto;border:3px solid var(--ink)}
+#cardText{width:100%;box-sizing:border-box;min-height:120px;resize:vertical;font:500 14px/1.45 'Space Grotesk',system-ui,sans-serif;background:var(--bg);color:var(--ink);border:2px solid var(--line,#6E675C);padding:10px}
+#cardDlg .row2{display:flex;flex-wrap:wrap;gap:8px}
+#cardDlg .row2 button{min-height:48px;padding:0 16px;border:3px solid var(--ink);font-weight:700;font-size:15px;cursor:pointer;background:transparent;color:var(--ink)}
+#cardDlg .row2 button.main{background:var(--gold);color:var(--on);flex:1 1 100%}
+#cardNets{display:flex;flex-wrap:wrap;gap:8px}
+#cardNets .sh{background:var(--ink);color:var(--bg)}
+#cardHint{font-size:14px;color:var(--gold-t)!important}
+#cardLater{align-self:center;background:none;border:0;color:var(--muted);text-decoration:underline;font-size:15px;cursor:pointer;min-height:44px}
 .simg .btns{display:flex;flex-wrap:wrap;gap:10px}
 .simg button{min-height:52px;padding:0 18px;border:3px solid var(--ink);font-weight:700;font-size:16px;cursor:pointer;background:var(--gold);color:var(--on)}
 .simg button.alt{background:transparent;color:var(--ink)}
@@ -457,6 +473,16 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
     <nav aria-label="Contact" style="display:flex;gap:16px;flex-wrap:wrap"><a id="contact" href="mailto:contact@theinternetsentence.xyz" hidden>Contact</a></nav>
   </div></footer>
 </div>
+<dialog id="cardDlg" aria-labelledby="cardTitle"><div class="in">
+  <button type="button" id="cardX">×</button>
+  <h2 id="cardTitle"></h2><p id="cardSub"></p>
+  <img id="cardImg" alt="" width="1080" height="1350">
+  <textarea id="cardText" dir="ltr" readonly aria-label="Post text"></textarea>
+  <div class="row2"><button type="button" class="main" id="cardShareBtn" hidden></button><button type="button" id="cardSaveBtn"></button><button type="button" id="cardCopyBtn"></button></div>
+  <div id="cardNets"></div>
+  <p id="cardHint" role="status" hidden></p>
+  <button type="button" id="cardLater"></button>
+</div></dialog>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

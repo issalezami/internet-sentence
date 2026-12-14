@@ -5,7 +5,7 @@ import * as I from '../public/i18n.js';
 const LANGS = 'en ar es fr pt de it ru uk pl nl tr fa ur hi bn id ms fil vi th zh ja ko sw'.split(' ');
 const tables = [
   ['TR', 'KEYS'], ['FREE_T', 'FREE_KEYS'], ['MORE_T', 'MORE_KEYS'], ['SENT_T', 'SENT_KEYS'],
-  ['GIFT_T', 'GIFT_KEYS'], ['TYPE_T', 'TYPE_KEYS'],
+  ['GIFT_T', 'GIFT_KEYS'], ['TYPE_T', 'TYPE_KEYS'], ['CARD_T', 'CARD_KEYS'],
   ['BOT_BLOCKED'], ['NAME_LABEL'], ['BAD_HANDLE'], ['ONLINE_LABEL'], ['ANON_LABEL'], ['HOVER_GOLD'],
 ];
 const problems = [];

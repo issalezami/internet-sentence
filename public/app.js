@@ -65,7 +65,8 @@ function setLang(lang) {
   $('gPctL').textContent = t.goalPct.replace('{p}', '').trim();
   $('gCountriesL').textContent = t.goalCountries;
   $('allBtnLabel').textContent = t.seeAll;
-  $('simgShare').textContent = t.shareImg;
+  $('simgShare').textContent = t.cardOpen;
+  if ($('cardDlg').open) renderCardDialog();
   $('simgSave').textContent = t.saveImg;
   renderGoal();
 }
@@ -153,97 +154,129 @@ function wrapLines(x, text, maxW) {
   if (cur.trim()) lines.push(cur.trim());
   return lines;
 }
-async function contextFor(m) {
-  const i = S.words.findIndex((w) => w.number === m.number);
-  if (i >= 0) return { before: S.words.slice(Math.max(0, i - 2), i), after: S.words.slice(i + 1, i + 3) };
-  const r = await fetch(`/api/search?q=${encodeURIComponent('#' + m.number)}`).then((x) => x.json()).catch(() => null);
-  const w = r?.results?.[0];
-  return { before: w?.before || [], after: w?.after || [] };
+// The personal card: one size (1080×1350, 4:5) that fits X, Instagram, LinkedIn, Facebook and WhatsApp.
+// Always in English, like the post text, so every card looks the same wherever it is shared.
+const EN_NAMES = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; } })();
+const enCountry = (c) => (c === 'XX' || !c ? 'Planet Earth' : cname(c, EN_NAMES));
+const fmtEn = (n) => Number(n).toLocaleString('en-US');
+function cardName(m) {
+  const raw = String(m.handle || '').trim().replace(/^@+/, '');
+  return raw || 'Anonymous';
 }
-async function drawShareImage(m, ctx) {
+/** The words that go with the card when it is shared. */
+function postText(m) {
+  return `My word is “${m.word}”.\n\nI’ve just left my mark on The Internet Sentence — a global sentence written by humanity, one word per person.\n\nWhat’s yours?\n\n${siteUrl()}`;
+}
+function fitFont(x, text, weight, start, min, maxW) {
+  let size = start; x.font = `${weight} ${size}px ${IMG_FONT}`;
+  while (x.measureText(text).width > maxW && size > min) { size -= 4; x.font = `${weight} ${size}px ${IMG_FONT}`; }
+  return size;
+}
+async function drawShareImage(m) {
   const W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const x = c.getContext('2d');
-  try { await Promise.all(["700 80px 'Space Grotesk'", "500 40px 'Space Grotesk'", "700 30px 'Space Grotesk'", "700 40px 'IBM Plex Sans Arabic'"].map((f) => document.fonts.load(f))); } catch {}
-  const rtl = RTL.includes(S.lang) ? 'rtl' : 'ltr';
-  const ms = MS.has(m.number);
-  const [trophy, crown] = await Promise.all([loadImg('/icons/trophy.webp'), loadImg('/icons/crown.webp')]);
+  try { await Promise.all(["700 80px 'Space Grotesk'", "500 40px 'Space Grotesk'", "700 40px 'IBM Plex Sans Arabic'"].map((f) => document.fonts.load(f))); } catch {}
+  const ms = MS.has(m.number), gold = m.tier === 10 || ms;
+  const [trophy, crown, dove] = await Promise.all([loadImg('/icons/trophy.webp'), loadImg('/icons/crown.webp'), loadImg('/icons/dove.webp')]);
+  const MONO = "'Space Grotesk',monospace";
+  const spacing = (px) => { try { x.letterSpacing = px + 'px'; } catch {} };
+  x.direction = 'ltr'; x.textBaseline = 'middle';
+  // night background with the site's drifting words
   x.fillStyle = '#16140F'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#211E19'; x.font = `700 150px ${IMG_FONT}`; x.textAlign = 'left';
-  [['hello', -30, 210], ['سلام', 700, 1320], ['hola', 760, 190], ['peace', -20, 1330]].forEach(([t, a, b]) => x.fillText(t, a, b));
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr';
-  try { x.letterSpacing = '8px'; } catch {}
-  x.font = "700 28px 'Space Grotesk',monospace"; x.fillStyle = '#B9B1A3'; x.fillText('THE INTERNET SENTENCE', W / 2 + 18, 104);
-  x.fillStyle = '#E0533D'; x.beginPath(); x.arc(W / 2 - 290, 104, 10, 0, 7); x.fill();
-  try { x.letterSpacing = '0px'; } catch {}
-  x.direction = rtl; x.fillStyle = '#D9D1C2'; x.font = `500 40px ${IMG_FONT}`;
-  wrapLines(x, S.t.imgLine.replace('{n}', fmt(m.number)), 900).slice(0, 2).forEach((l, i) => x.fillText(l, W / 2, 190 + i * 54));
-  // the card: words before, your word, words after
-  const cx = 90, cy = 300, cw = 900, ch = 600;
+  [['hello', -30, 70], ['سلام', 760, 1150], ['hola', 780, 60], ['peace', -40, 1240], ['你好', 30, 1090]].forEach(([t, a, b]) => x.fillText(t, a, b));
+  // header
+  x.textAlign = 'center'; spacing(8);
+  x.font = `700 28px ${MONO}`; x.fillStyle = '#B9B1A3'; x.fillText('THE INTERNET SENTENCE', W / 2 + 18, 100);
+  spacing(0); x.fillStyle = '#E0533D'; x.beginPath(); x.arc(W / 2 - 290, 100, 10, 0, 7); x.fill();
+  // the card
+  const cx = 90, cy = 170, cw = 900, ch = 860;
   if (ms) { const g = x.createLinearGradient(cx, 0, cx + cw, 0); ['#F2C14E', '#F4A7A0', '#8FB8F2', '#9ED9B8'].forEach((col, i) => g.addColorStop(i / 3, col)); x.fillStyle = g; }
   else x.fillStyle = '#F2C14E';
   x.fillRect(cx + 18, cy + 18, cw, ch);
   x.fillStyle = '#F1EADB'; x.fillRect(cx, cy, cw, ch);
-  x.direction = 'ltr'; x.fillStyle = '#16140F';
-  x.font = "700 30px 'Space Grotesk',monospace"; x.textAlign = 'left'; x.fillText('#' + fmt(m.number), cx + 40, cy + 52); x.textAlign = 'center';
-  const side = (ws, lead) => ws.length ? (lead ? '… ' : '') + ws.map((w) => `${w.word} ${flag(w.country)}`).join('  ') + (lead ? '' : ' …') : '';
-  x.globalAlpha = 0.5; x.font = `500 50px ${IMG_FONT}`;
-  x.fillText(side(ctx.before, true), W / 2, cy + 130, cw - 80);
-  const after = side(ctx.after, false);
-  if (after) x.fillText(after, W / 2, cy + ch - 110, cw - 80);
-  x.globalAlpha = 1;
-  if (!after) { x.fillStyle = '#F2C14E'; x.fillRect(W / 2 - 6, cy + ch - 145, 12, 70); x.fillStyle = '#16140F'; }
-  let size = 150; x.font = `700 ${size}px ${IMG_FONT}`;
-  while (x.measureText(m.word).width > 700 && size > 60) { size -= 6; x.font = `700 ${size}px ${IMG_FONT}`; }
-  const ww = x.measureText(m.word).width, my = cy + ch / 2 + 10;
-  if (m.tier === 10 || ms) {
-    x.save(); x.translate(W / 2, my); x.rotate(-0.03);
-    x.fillStyle = '#F2C14E'; x.fillRect(-ww / 2 - 30, -size * 0.62, ww + 60, size * 1.24);
+  // band across the top of the card
+  x.fillStyle = '#E0533D'; x.fillRect(cx, cy, cw, 86);
+  spacing(6); x.font = `700 28px ${MONO}`;
+  x.textAlign = 'left'; x.fillStyle = '#F1EADB'; x.fillText('MY WORD', cx + 40, cy + 44);
+  x.textAlign = 'right'; x.fillStyle = '#16140F'; x.fillText(`NO. ${fmtEn(m.number)}`, cx + cw - 40, cy + 44);
+  spacing(0); x.textAlign = 'center';
+  // the word, in quotes
+  const wy = cy + 86 + 200;
+  const size = fitFont(x, m.word, 700, 190, 64, 640);
+  const ww = x.measureText(m.word).width;
+  if (gold) {
+    x.save(); x.translate(W / 2, wy); x.rotate(-0.025);
+    x.fillStyle = '#F2C14E'; x.fillRect(-ww / 2 - 28, -size * 0.6, ww + 56, size * 1.2);
     x.fillStyle = '#16140F'; x.fillText(m.word, 0, 4); x.restore();
-    const ico = ms ? trophy : crown;
-    if (ico) { x.save(); x.translate(W / 2 + ww / 2 + 8, my - size * 0.62); x.rotate(0.25); x.drawImage(ico, -55, -70, 110, 110); x.restore(); }
   } else {
-    x.fillText(m.word, W / 2, my);
-    x.fillStyle = '#F2C14E'; x.fillRect(W / 2 - ww / 2, my + size * 0.5, ww, 12);
+    x.fillStyle = '#16140F'; x.fillText(m.word, W / 2, wy);
+    x.fillStyle = '#F2C14E'; x.fillRect(W / 2 - ww / 2, wy + size * 0.62, ww, 14);
   }
+  x.fillStyle = '#E0533D'; x.font = `700 150px ${MONO}`;
+  x.fillText('“', W / 2 - ww / 2 - 70, wy - size * 0.18);
+  x.fillText('”', W / 2 + ww / 2 + 70, wy - size * 0.18);
+  const ico = ms ? trophy : m.tier === 10 ? crown : null;
+  if (ico) { x.save(); x.translate(W / 2 + ww / 2 + 40, wy - size * 0.7); x.rotate(0.25); x.drawImage(ico, -55, -55, 110, 110); x.restore(); }
   if (ms) {
-    const label = m.number === 1 ? S.t.msFirst : `${S.t.msWord} #${fmt(m.number)}`;
-    x.font = `700 34px ${IMG_FONT}`; x.direction = rtl;
-    const lw = x.measureText(label).width + 60;
-    x.fillStyle = '#16140F'; x.fillRect(W / 2 - lw / 2, cy - 30, lw, 60);
-    x.fillStyle = '#F2C14E'; x.fillText(label, W / 2, cy + 2);
+    const label = m.number === 1 ? 'THE FIRST WORD' : `MILESTONE WORD #${fmtEn(m.number)}`;
+    spacing(4); x.font = `700 30px ${MONO}`;
+    const lw = x.measureText(label).width + 56;
+    x.fillStyle = '#16140F'; x.fillRect(W / 2 - lw / 2, cy - 28, lw, 56);
+    x.fillStyle = '#F2C14E'; x.fillText(label, W / 2, cy); spacing(0);
   }
-  // who and where
-  x.direction = 'ltr'; x.fillStyle = '#F1EADB'; x.font = `700 56px ${IMG_FONT}`;
-  const who = `${flag(m.country)}  ${m.handle ? '@' + m.handle : ''}`.trim();
-  x.fillText(who, W / 2, 1000, 960);
-  x.fillStyle = '#B9B1A3'; x.font = `500 36px ${IMG_FONT}`; x.direction = rtl;
-  x.fillText(cname(m.country), W / 2, 1062);
-  // invitation
-  x.font = `700 46px ${IMG_FONT}`;
-  const cta = S.t.imgCta, tw = Math.min(900, x.measureText(cta).width + 90);
-  x.fillStyle = '#E0533D'; x.fillRect(W / 2 - tw / 2 + 10, 1130 + 10, tw, 100);
-  x.fillStyle = '#F2C14E'; x.fillRect(W / 2 - tw / 2, 1130, tw, 100);
-  x.fillStyle = '#16140F'; x.fillText(cta, W / 2, 1182, 860);
-  x.direction = 'ltr'; x.font = "700 32px 'Space Grotesk',monospace"; x.fillStyle = '#F1EADB';
-  x.fillText(siteUrl().replace(/^https?:\/\//, ''), W / 2, 1290);
+  // perforation, like a ticket
+  const py = cy + 500;
+  x.strokeStyle = '#B9B1A3'; x.lineWidth = 3; x.setLineDash([14, 12]);
+  x.beginPath(); x.moveTo(cx + 44, py); x.lineTo(cx + cw - 44, py); x.stroke(); x.setLineDash([]);
+  x.fillStyle = '#16140F';
+  x.beginPath(); x.arc(cx, py, 26, -Math.PI / 2, Math.PI / 2); x.fill();
+  x.beginPath(); x.arc(cx + cw, py, 26, Math.PI / 2, Math.PI * 1.5); x.fill();
+  // fields
+  const date = new Date(m.at || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
+  const fields = [
+    ['NAME', cardName(m), cx + 50, py + 60, 520],
+    ['WORD NO.', '#' + fmtEn(m.number), cx + 600, py + 60, 250],
+    ['FROM', `${flag(m.country)} ${enCountry(m.country)}`, cx + 50, py + 190, 520],
+    ['WRITTEN', date, cx + 600, py + 190, 250],
+  ];
+  x.textAlign = 'left';
+  for (const [label, value, fx, fy, maxW] of fields) {
+    spacing(5); x.font = `700 22px ${MONO}`; x.fillStyle = '#6E675C'; x.fillText(label, fx, fy); spacing(0);
+    x.fillStyle = '#16140F'; fitFont(x, value, 700, 48, 26, maxW); x.fillText(value, fx, fy + 52);
+  }
+  // machine-readable line, like a passport
+  const latin = (s) => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]+/g, '<');
+  const mrz = `TIS<${(m.country || 'XX').toUpperCase()}<<${String(m.number).padStart(7, '0')}<<${latin(m.word)}<<${latin(String(m.handle || '').replace(/^@+/, ''))}`.replace(/<{3,}/g, '<<');
+  spacing(4); x.font = `500 24px ${MONO}`; x.fillStyle = '#9A9285'; x.textAlign = 'center';
+  x.fillText((mrz + '<'.repeat(48)).slice(0, 48), W / 2, cy + ch - 46, cw - 80); spacing(0);
+  // invitation under the card
+  x.fillStyle = '#F1EADB'; x.font = `700 64px ${IMG_FONT}`; x.fillText('What’s yours?', W / 2 - 40, 1118);
+  if (dove) x.drawImage(dove, W / 2 - 40 + x.measureText('What’s yours?').width / 2 + 18, 1066, 92, 92);
+  x.font = `700 38px ${MONO}`;
+  const url = siteUrl().replace(/^https?:\/\//, ''), uw = x.measureText(url).width + 80;
+  x.fillStyle = '#E0533D'; x.fillRect(W / 2 - uw / 2 + 9, 1176 + 9, uw, 80);
+  x.fillStyle = '#F2C14E'; x.fillRect(W / 2 - uw / 2, 1176, uw, 80);
+  x.fillStyle = '#16140F'; x.fillText(url, W / 2, 1218);
+  spacing(3); x.font = `500 23px ${MONO}`; x.fillStyle = '#B9B1A3';
+  x.fillText('ONE SENTENCE · WRITTEN BY HUMANITY · ONE WORD PER PERSON', W / 2, 1306, 980); spacing(0);
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
 async function prepareShareImage() {
   const m = S.mine;
-  if (!m || !S.t.imgCta) { $('simg').hidden = true; return; }
-  const ctx = await contextFor(m);
-  const key = `${m.number}|${S.lang}|${ctx.before.length}|${ctx.after.length}`;
+  if (!m) { $('simg').hidden = true; return; }
+  const key = `${m.number}|${m.word}|${m.handle || ''}|${siteUrl()}`;
   if (key === simg.key) return;
   if (simg.busy) return simg.busy;
   simg.busy = (async () => {
-    const blob = await drawShareImage(m, ctx);
+    const blob = await drawShareImage(m);
     if (!blob) return;
     if (simg.url) URL.revokeObjectURL(simg.url);
     Object.assign(simg, { key, blob, url: URL.createObjectURL(blob) });
-    $('simgPrev').src = simg.url;
-    $('simgPrev').alt = S.t.imgLine.replace('{n}', fmt(m.number));
-    $('simgShare').hidden = !canShareFiles;
+    $('simgPrev').src = $('cardImg').src = simg.url;
+    $('simgPrev').alt = $('cardImg').alt = `My word is “${m.word}” — The Internet Sentence #${fmtEn(m.number)}`;
+    $('simgShare').textContent = S.t.cardOpen;
     $('simg').hidden = false;
   })().finally(() => (simg.busy = null));
   return simg.busy;
@@ -254,14 +287,61 @@ function saveShareImage() {
   a.href = simg.url; a.download = `the-internet-sentence-${S.mine.number}.png`;
   document.body.appendChild(a); a.click(); a.remove();
 }
-$('simgSave').addEventListener('click', () => { sparkle(); saveShareImage(); });
-$('simgShare').addEventListener('click', async () => {
+const cardFile = () => new File([simg.blob], `the-internet-sentence-${S.mine.number}.png`, { type: 'image/png' });
+async function copyText(s) { try { await navigator.clipboard.writeText(s); return true; } catch { return false; } }
+
+// ───────── the card window ─────────
+// Opens by itself once, right after a word lands, and again from "My card". Nothing is posted unless the
+// person chooses: the buttons only open the share sheet or the platform with the text filled in.
+function renderCardDialog() {
+  const t = S.t, m = S.mine; if (!m) return;
+  $('cardTitle').textContent = t.cardTitle; $('cardSub').textContent = t.cardSub;
+  $('cardText').value = postText(m); $('cardText').scrollTop = 0;
+  $('cardShareBtn').textContent = t.cardShare; $('cardShareBtn').hidden = !canShareFiles;
+  $('cardSaveBtn').textContent = t.cardSave; $('cardCopyBtn').textContent = t.cardCopy;
+  $('cardLater').textContent = t.cardLater; $('cardX').setAttribute('aria-label', t.cardLater); $('cardHint').hidden = true; $('cardHint').textContent = t.cardHint;
+  const e = encodeURIComponent, txt = postText(m), link = siteUrl();
+  const list = [
+    ['X', `https://twitter.com/intent/tweet?text=${e(txt)}`],
+    ['WhatsApp', `https://wa.me/?text=${e(txt)}`],
+    ['LinkedIn', `https://www.linkedin.com/feed/?shareActive=true&text=${e(txt)}`],
+    ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${e(link)}`],
+    ['Threads', `https://www.threads.net/intent/post?text=${e(txt)}`],
+    ['Telegram', `https://t.me/share/url?url=${e(link)}&text=${e(txt.replace(link, '').trim())}`],
+  ];
+  $('cardNets').innerHTML = list.map(([n, href]) => `<a class="sh" href="${esc(href)}" target="_blank" rel="noopener">${n}</a>`).join('');
+  // On a computer the platforms cannot receive the picture from a link: save it and copy the text first.
+  $('cardNets').querySelectorAll('a').forEach((a) => a.addEventListener('click', () => {
+    sparkle();
+    if (canShareFiles) return;
+    saveShareImage(); copyText(postText(S.mine)); $('cardHint').hidden = false;
+  }));
+}
+async function openCard() {
+  if (!S.mine) return;
+  await prepareShareImage();
+  renderCardDialog();
+  const d = $('cardDlg');
+  if (!d.open) { try { d.showModal(); } catch { d.setAttribute('open', ''); } }
+}
+$('cardLater').addEventListener('click', () => $('cardDlg').close());
+$('cardX').addEventListener('click', () => $('cardDlg').close());
+$('cardDlg').addEventListener('click', (ev) => { if (ev.target === $('cardDlg')) $('cardDlg').close(); });
+$('cardSaveBtn').addEventListener('click', () => { sparkle(); saveShareImage(); });
+$('cardCopyBtn').addEventListener('click', async () => {
+  sparkle();
+  if (await copyText(postText(S.mine))) { $('cardCopyBtn').textContent = S.t.cardCopied; setTimeout(() => ($('cardCopyBtn').textContent = S.t.cardCopy), 1800); }
+  else { $('cardText').focus(); $('cardText').select(); }
+});
+$('cardShareBtn').addEventListener('click', async () => {
   sparkle();
   if (!simg.blob) return;
-  const file = new File([simg.blob], `the-internet-sentence-${S.mine.number}.png`, { type: 'image/png' });
-  const link = `${siteUrl()}/w/${S.mine.number}`;
-  try { await navigator.share({ files: [file], text: `${S.t.imgCta} ${link}` }); } catch {}
+  try { await navigator.share({ files: [cardFile()], text: postText(S.mine) }); }
+  catch (err) { if (err?.name !== 'AbortError') { try { await navigator.share({ text: postText(S.mine) }); } catch {} } }
 });
+$('simgSave').addEventListener('click', () => { sparkle(); saveShareImage(); });
+$('simgShare').addEventListener('click', () => { sparkle(); openCard(); });
+$('simgPrev').addEventListener('click', () => openCard());
 
 // ───────── word card: who wrote this word, and from where ─────────
 // One floating card for the whole sentence, for gold words only. Mouse/pen: shows on hover. Touch: shows on tap.
@@ -658,7 +738,7 @@ $('addBtn').onclick = () => { unlockAudio(); addWord(); };
 /** Your word is in the sentence: show it, celebrate, invite sharing. */
 async function wordLanded(d) {
   if (d.country) S.country = d.country;      // the server's answer is the truth
-  S.mine = { number: d.number, word: d.word, tier: d.tier ?? S.tier, country: S.country, handle: store.get('handle') || null };
+  S.mine = { number: d.number, word: d.word, tier: d.tier ?? S.tier, country: S.country, handle: store.get('handle') || null, at: Date.now() };
   store.set('mine', JSON.stringify(S.mine));
   if (d.total !== undefined) S.total = d.total;
   S.draft = ''; $('word').value = '';
@@ -675,6 +755,7 @@ async function wordLanded(d) {
   }
   loadStats();
   $('share').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(openCard, MS.has(d.number) ? 2200 : 1300);   // the card offers itself; sharing stays the person's choice
 }
 
 // ───────── free word: bot check + submit ─────────

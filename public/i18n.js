@@ -301,6 +301,36 @@ export const TYPE_T = {
   sw: ["Neno moja tu — ondoa nafasi au chagua neno moja.", "Ni refu mno: hadi herufi 20."],
 };
 
+// Keys: title, sub, share, save, copy, copied, later, hint, open
+export const CARD_KEYS = ['cardTitle', 'cardSub', 'cardShare', 'cardSave', 'cardCopy', 'cardCopied', 'cardLater', 'cardHint', 'cardOpen'];
+export const CARD_T = {
+  en: ["Your card is ready", "Share it if you like, and invite someone to add their word.", "Share my card", "Save image", "Copy text", "Copied", "Not now", "Image saved and text copied: attach the image and paste the text.", "My card"],
+  ar: ["بطاقتك جاهزة", "شاركها إن أحببت، وادعُ غيرك ليضيف كلمته.", "شارك بطاقتي", "احفظ الصورة", "انسخ النص", "تم النسخ", "ليس الآن", "حُفظت الصورة ونُسخ النص: أرفق الصورة والصق النص.", "بطاقتي"],
+  es: ["Tu tarjeta está lista", "Compártela si quieres e invita a alguien a añadir su palabra.", "Compartir mi tarjeta", "Guardar imagen", "Copiar texto", "Copiado", "Ahora no", "Imagen guardada y texto copiado: adjunta la imagen y pega el texto.", "Mi tarjeta"],
+  fr: ["Ta carte est prête", "Partage-la si tu veux, et invite quelqu’un à ajouter son mot.", "Partager ma carte", "Enregistrer l’image", "Copier le texte", "Copié", "Pas maintenant", "Image enregistrée et texte copié : joins l’image et colle le texte.", "Ma carte"],
+  pt: ["Seu cartão está pronto", "Compartilhe se quiser e convide alguém a adicionar a palavra dele.", "Compartilhar meu cartão", "Salvar imagem", "Copiar texto", "Copiado", "Agora não", "Imagem salva e texto copiado: anexe a imagem e cole o texto.", "Meu cartão"],
+  de: ["Deine Karte ist fertig", "Teile sie, wenn du magst, und lade jemanden ein, sein Wort hinzuzufügen.", "Meine Karte teilen", "Bild speichern", "Text kopieren", "Kopiert", "Nicht jetzt", "Bild gespeichert und Text kopiert: Bild anhängen und Text einfügen.", "Meine Karte"],
+  it: ["La tua card è pronta", "Condividila se vuoi e invita qualcuno ad aggiungere la sua parola.", "Condividi la mia card", "Salva immagine", "Copia testo", "Copiato", "Non ora", "Immagine salvata e testo copiato: allega l’immagine e incolla il testo.", "La mia card"],
+  ru: ["Твоя карточка готова", "Поделись, если хочешь, и пригласи кого-нибудь добавить своё слово.", "Поделиться карточкой", "Сохранить картинку", "Копировать текст", "Скопировано", "Не сейчас", "Картинка сохранена, текст скопирован: прикрепи картинку и вставь текст.", "Моя карточка"],
+  uk: ["Твоя картка готова", "Поділися, якщо хочеш, і запроси когось додати своє слово.", "Поділитися карткою", "Зберегти зображення", "Копіювати текст", "Скопійовано", "Не зараз", "Зображення збережено, текст скопійовано: додай зображення й встав текст.", "Моя картка"],
+  pl: ["Twoja karta jest gotowa", "Udostępnij ją, jeśli chcesz, i zaproś kogoś, by dodał swoje słowo.", "Udostępnij moją kartę", "Zapisz obraz", "Kopiuj tekst", "Skopiowano", "Nie teraz", "Obraz zapisany, tekst skopiowany: dołącz obraz i wklej tekst.", "Moja karta"],
+  nl: ["Je kaart is klaar", "Deel hem als je wilt, en nodig iemand uit om zijn woord toe te voegen.", "Deel mijn kaart", "Afbeelding opslaan", "Tekst kopiëren", "Gekopieerd", "Niet nu", "Afbeelding opgeslagen en tekst gekopieerd: voeg de afbeelding toe en plak de tekst.", "Mijn kaart"],
+  tr: ["Kartın hazır", "İstersen paylaş ve birini kendi kelimesini eklemeye davet et.", "Kartımı paylaş", "Görseli kaydet", "Metni kopyala", "Kopyalandı", "Şimdi değil", "Görsel kaydedildi, metin kopyalandı: görseli ekle ve metni yapıştır.", "Kartım"],
+  fa: ["کارت شما آماده است", "اگر دوست دارید آن را به اشتراک بگذارید و کسی را دعوت کنید تا کلمه‌اش را اضافه کند.", "اشتراک کارت من", "ذخیرهٔ تصویر", "کپی متن", "کپی شد", "حالا نه", "تصویر ذخیره و متن کپی شد: تصویر را پیوست کنید و متن را جای‌گذاری کنید.", "کارت من"],
+  ur: ["آپ کا کارڈ تیار ہے", "چاہیں تو اسے شیئر کریں، اور کسی کو اپنا لفظ شامل کرنے کی دعوت دیں۔", "میرا کارڈ شیئر کریں", "تصویر محفوظ کریں", "متن کاپی کریں", "کاپی ہو گیا", "ابھی نہیں", "تصویر محفوظ اور متن کاپی ہو گیا: تصویر منسلک کریں اور متن پیسٹ کریں۔", "میرا کارڈ"],
+  hi: ["आपका कार्ड तैयार है", "चाहें तो इसे शेयर करें, और किसी को अपना शब्द जोड़ने के लिए बुलाएँ।", "मेरा कार्ड शेयर करें", "इमेज सहेजें", "टेक्स्ट कॉपी करें", "कॉपी हो गया", "अभी नहीं", "इमेज सहेजी गई और टेक्स्ट कॉपी हुआ: इमेज जोड़ें और टेक्स्ट पेस्ट करें।", "मेरा कार्ड"],
+  bn: ["আপনার কার্ড তৈরি", "চাইলে শেয়ার করুন, আর কাউকে তার শব্দ যোগ করতে আমন্ত্রণ জানান।", "আমার কার্ড শেয়ার করুন", "ছবি সংরক্ষণ", "লেখা কপি", "কপি হয়েছে", "এখন নয়", "ছবি সংরক্ষিত ও লেখা কপি হয়েছে: ছবি যুক্ত করে লেখা পেস্ট করুন।", "আমার কার্ড"],
+  id: ["Kartumu sudah siap", "Bagikan kalau mau, dan ajak seseorang menambahkan katanya.", "Bagikan kartuku", "Simpan gambar", "Salin teks", "Tersalin", "Nanti saja", "Gambar tersimpan dan teks tersalin: lampirkan gambar dan tempel teksnya.", "Kartuku"],
+  ms: ["Kad anda sudah sedia", "Kongsikan jika mahu, dan ajak seseorang menambah perkataannya.", "Kongsi kad saya", "Simpan imej", "Salin teks", "Disalin", "Bukan sekarang", "Imej disimpan dan teks disalin: lampirkan imej dan tampal teks.", "Kad saya"],
+  fil: ["Handa na ang card mo", "Ibahagi kung gusto mo, at imbitahan ang iba na idagdag ang salita nila.", "Ibahagi ang card ko", "I-save ang larawan", "Kopyahin ang teksto", "Nakopya", "Hindi muna", "Na-save ang larawan at nakopya ang teksto: ilakip ang larawan at i-paste ang teksto.", "Card ko"],
+  vi: ["Thẻ của bạn đã sẵn sàng", "Chia sẻ nếu bạn muốn, và mời ai đó thêm từ của họ.", "Chia sẻ thẻ của tôi", "Lưu ảnh", "Sao chép văn bản", "Đã sao chép", "Để sau", "Đã lưu ảnh và sao chép văn bản: đính kèm ảnh rồi dán văn bản.", "Thẻ của tôi"],
+  th: ["การ์ดของคุณพร้อมแล้ว", "แชร์ได้ถ้าต้องการ และชวนใครสักคนมาเพิ่มคำของเขา", "แชร์การ์ดของฉัน", "บันทึกรูป", "คัดลอกข้อความ", "คัดลอกแล้ว", "ไว้ทีหลัง", "บันทึกรูปและคัดลอกข้อความแล้ว: แนบรูปแล้ววางข้อความ", "การ์ดของฉัน"],
+  zh: ["你的卡片已生成", "愿意的话就分享出去，邀请别人也写下一个词。", "分享我的卡片", "保存图片", "复制文字", "已复制", "以后再说", "图片已保存，文字已复制：附上图片并粘贴文字。", "我的卡片"],
+  ja: ["あなたのカードができました", "よければシェアして、誰かを誘ってみてください。", "カードをシェア", "画像を保存", "テキストをコピー", "コピーしました", "今はしない", "画像を保存し、テキストをコピーしました。画像を添付してテキストを貼り付けてください。", "マイカード"],
+  ko: ["카드가 준비됐어요", "원하면 공유하고, 다른 사람도 단어를 더하도록 초대해 보세요.", "내 카드 공유", "이미지 저장", "텍스트 복사", "복사됨", "나중에", "이미지를 저장하고 텍스트를 복사했어요: 이미지를 첨부하고 텍스트를 붙여 넣으세요.", "내 카드"],
+  sw: ["Kadi yako iko tayari", "Ishiriki ukipenda, na mwalike mtu aongeze neno lake.", "Shiriki kadi yangu", "Hifadhi picha", "Nakili maandishi", "Imenakiliwa", "Si sasa", "Picha imehifadhiwa na maandishi yamenakiliwa: ambatisha picha na ubandike maandishi.", "Kadi yangu"],
+};
+
 // All UI text for one language, with English for anything missing. Used by the page (app.js)
 // and by scripts/build-home.mjs, which writes the same text into the HTML for search engines.
 export function uiTexts(lang) {
@@ -323,6 +353,8 @@ export function uiTexts(lang) {
   TYPE_KEYS.forEach((k, i) => (t[k] = typ[i] ?? TYPE_T.en[i]));
   const gift = GIFT_T[L] || GIFT_T.en;
   GIFT_KEYS.forEach((k, i) => (t[k] = gift[i] ?? GIFT_T.en[i]));
+  const card = CARD_T[L] || CARD_T.en;
+  CARD_KEYS.forEach((k, i) => (t[k] = card[i] ?? CARD_T.en[i]));
   // Keep "#1,003" in one piece inside right-to-left sentences (otherwise it shows as "1,003#").
   for (const k of ['goalNext', 'msYou', 'imgLine']) t[k] = t[k].replace(/#\{([nm])\}/g, '\u2066#{$1}\u2069');
   return t;

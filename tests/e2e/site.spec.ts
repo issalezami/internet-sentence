@@ -249,3 +249,29 @@ test.describe('one screen on landscape desktops', () => {
     await page.close();
   });
 });
+
+test('after a word lands, a personal card offers itself; sharing is the visitor’s choice', async ({ page }) => {
+  const errors = ownErrors(page);
+  await Promise.all([page.waitForResponse((r) => r.url().includes('/api/config')), page.goto('/?lang=ar')]);
+  await page.fill('#handle', 'Issa');
+  await page.fill('#word', 'Hope');
+  await page.click('#addBtn');
+  const dlg = page.locator('#cardDlg');
+  await expect(dlg).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#cardTitle')).toHaveText('بطاقتك جاهزة');          // the window speaks the page's language
+  const text = await page.locator('#cardText').inputValue();                   // the post itself is in English
+  expect(text).toContain('My word is “Hope”.');
+  expect(text).toContain('one word per person.');
+  expect(text.trim().endsWith('http://127.0.0.1:8788') || /https?:\/\/\S+$/.test(text.trim())).toBe(true);
+  await expect(page.locator('#cardNets a')).toHaveCount(6);
+  expect(await page.locator('#cardNets a').first().getAttribute('href')).toContain('twitter.com/intent/tweet?text=My%20word%20is');
+  // the image is a real 1080×1350 picture
+  const size = await page.locator('#cardImg').evaluate((i) => new Promise((ok) => (i.complete && i.naturalWidth ? ok([i.naturalWidth, i.naturalHeight]) : (i.onload = () => ok([i.naturalWidth, i.naturalHeight])))));
+  expect(size).toEqual([1080, 1350]);
+  // nothing happens unless asked: "Not now" closes it, "My card" brings it back
+  await page.click('#cardLater');
+  await expect(dlg).toBeHidden();
+  await page.click('#simgShare');
+  await expect(dlg).toBeVisible();
+  expect(errors).toEqual([]);
+});
