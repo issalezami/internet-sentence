@@ -360,3 +360,34 @@ export const TYPE_T = {
   ko: ["한 단어만 — 띄어쓰기를 지우거나 한 단어를 고르세요.", "너무 깁니다: 최대 20자."],
   sw: ["Neno moja tu — ondoa nafasi au chagua neno moja.", "Ni refu mno: hadi herufi 20."],
 };
+
+// All UI text for one language, with English for anything missing. Used by the page (app.js)
+// and by scripts/build-home.mjs, which writes the same text into the HTML for search engines.
+export function uiTexts(lang) {
+  const L = TR[lang] ? lang : 'en';
+  const t = {};
+  KEYS.forEach((k, i) => (t[k] = TR[L][i] ?? TR.en[i]));
+  Object.assign(t, EXTRA.en, EXTRA[L] || {});
+  t.nameLabel = NAME_LABEL[L] || NAME_LABEL.en;
+  const fr = FREE_T[L] || FREE_T.en;
+  FREE_KEYS.forEach((k, i) => (t[k] = fr[i] ?? FREE_T.en[i]));
+  t.themeNames = THEME_NAMES[L] || THEME_NAMES.en;
+  t.badHandle = BAD_HANDLE[L] || BAD_HANDLE.en;
+  t.hover = HOVER_GOLD[L] || HOVER_GOLD.en;
+  const more = MORE_T[L] || MORE_T.en;
+  MORE_KEYS.forEach((k, i) => (t[k] = more[i] ?? MORE_T.en[i]));
+  const sent = SENT_T[L] || SENT_T.en;
+  SENT_KEYS.forEach((k, i) => (t[k] = sent[i] ?? SENT_T.en[i]));
+  const seat = SEAT_T[L] || SEAT_T.en;
+  SEAT_KEYS.forEach((k, i) => (t[k] = seat[i] ?? SEAT_T.en[i]));
+  t.botBlocked = BOT_BLOCKED[L] || BOT_BLOCKED.en;
+  const typ = TYPE_T[L] || TYPE_T.en;
+  TYPE_KEYS.forEach((k, i) => (t[k] = typ[i] ?? TYPE_T.en[i]));
+  const ord = ORDER_T[L] || ORDER_T.en;
+  ORDER_KEYS.forEach((k, i) => (t[k] = ord[i] ?? ORDER_T.en[i]));
+  const gift = GIFT_T[L] || GIFT_T.en;
+  GIFT_KEYS.forEach((k, i) => (t[k] = gift[i] ?? GIFT_T.en[i]));
+  // Keep "#1,003" in one piece inside right-to-left sentences (otherwise it shows as "1,003#").
+  for (const k of ['goalNext', 'msYou', 'imgLine', 'msWaiting', 'msTake', 'msBecomes']) t[k] = t[k].replace(/#\{([nm])\}/g, '\u2066#{$1}\u2069');
+  return t;
+}

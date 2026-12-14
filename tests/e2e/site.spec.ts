@@ -36,6 +36,32 @@ test('back from the Creem checkout: the address bar is cleaned and the page wait
   expect(errors).toEqual([]);
 });
 
+test('search engines get the text without running scripts: / in English, /ar/ in Arabic', async ({ request }) => {
+  const en = await (await request.get('/')).text();
+  expect(en).toContain('<title>The whole world is writing one sentence — The Internet Sentence</title>');
+  expect(en).toMatch(/<p class="sub" data-t="sub">Every person on the internet gets one word/);
+  expect(en).toContain('<link rel="alternate" hreflang="ar" href="https://theinternetsentence.xyz/ar/">');
+  expect(en).toContain('"@type":"WebSite"');
+  const ar = await (await request.get('/ar/')).text();
+  expect(ar).toContain('<html lang="ar">');
+  expect(ar).toContain('<link rel="canonical" href="https://theinternetsentence.xyz/ar/">');
+  expect(ar).toContain('<meta name="twitter:title" content="العالم كله يكتب جملة واحدة">');
+  expect(ar).toContain('<span id="h1a" style="all:unset">العالم كله</span>');
+});
+
+test('/ar/ opens in Arabic, and choosing another language moves the address with it', async ({ page }) => {
+  const errors = ownErrors(page);
+  await page.goto('/ar/');
+  await expect(page.locator('#h1a')).toHaveText('العالم كله');
+  await expect(page.locator('#root')).toHaveAttribute('dir', 'rtl');
+  await page.locator('#lang').selectOption('es');
+  await expect(page).toHaveURL(/\/es\/$/);
+  await expect(page.locator('#root')).toHaveAttribute('dir', 'ltr');
+  await page.locator('#lang').selectOption('en');
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  expect(errors).toEqual([]);
+});
+
 test('two words are refused while typing, not joined', async ({ page }) => {
   await page.goto('/?lang=en');
   await page.fill('#word', 'two words');

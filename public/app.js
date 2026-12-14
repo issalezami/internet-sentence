@@ -1,6 +1,6 @@
 // The Internet Sentence — live site. Talks to the Worker API (/api/*); paid words go through Creem's hosted checkout.
 import { audio, unlockAudio, startMusic, stopMusic, blip, fanfare, sparkle } from './music.js';
-import { KEYS, TR, EXTRA, RTL, NAME_LABEL, BAD_HANDLE, FREE_KEYS, FREE_T, THEME_NAMES, ONLINE_LABEL, ANON_LABEL, HOVER_GOLD, MORE_KEYS, MORE_T, SENT_KEYS, SENT_T, SEAT_KEYS, SEAT_T, GIFT_KEYS, GIFT_T, BOT_BLOCKED, ORDER_KEYS, ORDER_T, TYPE_KEYS, TYPE_T } from './i18n.js';
+import { TR, RTL, ONLINE_LABEL, ANON_LABEL, uiTexts } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
 import { LEGAL_NAV } from './legal-nav.js';
@@ -20,8 +20,13 @@ const S = {
 };
 
 // ───────── language ─────────
+// /ar/, /es/ … are the home page in that language (written by scripts/build-home.mjs); / is English.
+const pathLang = () => { const m = location.pathname.match(/^\/([a-z]{2,3})\/?$/); return m && TR[m[1]] ? m[1] : null; };
+const homePath = (lang) => (lang === 'en' ? '/' : `/${lang}/`);
 function pickLang() {
-  // The legal pages link back with ?lang=xx so the visitor keeps their language.
+  const fromPath = pathLang();
+  if (fromPath) return fromPath;
+  // Older links carry ?lang=xx.
   const fromUrl = new URLSearchParams(location.search).get('lang');
   if (fromUrl && TR[fromUrl]) return fromUrl;
   const saved = store.get('lang');
@@ -36,30 +41,7 @@ function pickLang() {
 function setLang(lang) {
   S.lang = TR[lang] ? lang : 'en';
   store.set('lang', S.lang);
-  const t = {};
-  KEYS.forEach((k, i) => (t[k] = TR[S.lang][i] ?? TR.en[i]));
-  Object.assign(t, EXTRA.en, EXTRA[S.lang] || {});
-  t.nameLabel = NAME_LABEL[S.lang] || NAME_LABEL.en;
-  const fr = FREE_T[S.lang] || FREE_T.en;
-  FREE_KEYS.forEach((k, i) => (t[k] = fr[i] ?? FREE_T.en[i]));
-  t.themeNames = THEME_NAMES[S.lang] || THEME_NAMES.en;
-  t.badHandle = BAD_HANDLE[S.lang] || BAD_HANDLE.en;
-  t.hover = HOVER_GOLD[S.lang] || HOVER_GOLD.en;
-  const more = MORE_T[S.lang] || MORE_T.en;
-  MORE_KEYS.forEach((k, i) => (t[k] = more[i] ?? MORE_T.en[i]));
-  const sent = SENT_T[S.lang] || SENT_T.en;
-  SENT_KEYS.forEach((k, i) => (t[k] = sent[i] ?? SENT_T.en[i]));
-  const seat = SEAT_T[S.lang] || SEAT_T.en;
-  SEAT_KEYS.forEach((k, i) => (t[k] = seat[i] ?? SEAT_T.en[i]));
-  t.botBlocked = BOT_BLOCKED[S.lang] || BOT_BLOCKED.en;
-  const typ = TYPE_T[S.lang] || TYPE_T.en;
-  TYPE_KEYS.forEach((k, i) => (t[k] = typ[i] ?? TYPE_T.en[i]));
-  const ord = ORDER_T[S.lang] || ORDER_T.en;
-  ORDER_KEYS.forEach((k, i) => (t[k] = ord[i] ?? ORDER_T.en[i]));
-  const gift = GIFT_T[S.lang] || GIFT_T.en;
-  GIFT_KEYS.forEach((k, i) => (t[k] = gift[i] ?? GIFT_T.en[i]));
-  // Keep "#1,003" in one piece inside right-to-left sentences (otherwise it shows as "1,003#").
-  for (const k of ['goalNext', 'msYou', 'imgLine', 'msWaiting', 'msTake', 'msBecomes']) t[k] = t[k].replace(/#\{([nm])\}/g, '\u2066#{$1}\u2069');
+  const t = uiTexts(S.lang);
   $('handleLabel').textContent = t.nameLabel;
   t.tiers = [t.tier1, t.tier2, t.tier3];
   t.notes = [t.note1, t.note2, t.note3];
@@ -112,7 +94,11 @@ function renderLangSelect() {
     return `<option value="${code}">${esc(label)}</option>`;
   }).join('');
   sel.value = S.lang;
-  sel.onchange = () => setLang(sel.value);
+  sel.onchange = () => {
+    setLang(sel.value);
+    // On a home page, keep the address on the language being read, so a shared link opens in it.
+    if (location.pathname === '/' || pathLang()) history.replaceState(null, '', homePath(S.lang) + location.search + location.hash);
+  };
 }
 // The country is never chosen: the server reads it from the connection. The page only shows its flag.
 function renderCountries() {
@@ -547,7 +533,7 @@ function renderShare() {
   const t = S.t;
   if (!t.brand) return;
   const mine = S.mine;
-  const link = mine ? `${siteUrl()}/w/${mine.number}` : siteUrl();
+  const link = mine ? `${siteUrl()}/w/${mine.number}` : (S.lang === 'en' ? siteUrl() : siteUrl() + homePath(S.lang));
   const msg = (mine ? t.shareTextMine : t.shareText).replace('{n}', fmt(mine?.number)).replace('{w}', mine?.word ?? '').replace('{total}', fmt(S.total));
   $('shareTitle').textContent = mine ? `${t.shareMine}: “${mine.word}”` : t.shareTitle;
   $('pMine').hidden = !mine;

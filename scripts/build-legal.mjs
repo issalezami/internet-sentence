@@ -94,10 +94,10 @@ ${alternates}
 <link rel="stylesheet" href="/legal.css">
 </head>
 <body>
-<header><div class="bar"><a class="brand" href="/?lang=${lang}" dir="ltr"><span class="logo" aria-hidden="true">Aa</span>THE INTERNET SENTENCE</a>
+<header><div class="bar"><a class="brand" href="${lang === 'en' ? '/' : `/${lang}/`}" dir="ltr"><span class="logo" aria-hidden="true">Aa</span>THE INTERNET SENTENCE</a>
 <label class="lang"><span class="sr">Language</span><select onchange="location.href=this.value">${options}</select></label></div></header>
 <main>
-<p><a href="/?lang=${lang}">${esc(ui.back)}</a></p>
+<p><a href="${lang === 'en' ? '/' : `/${lang}/`}">${esc(ui.back)}</a></p>
 <h1>${esc(ui[page])}</h1>
 <p class="date">${esc(ui.updated)}</p>
 ${lang === 'en' ? '' : `<p class="note">${esc(ui.prevail)}</p>\n`}${body(blocks, lang, ui.soon)}</main>
