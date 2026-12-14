@@ -7,7 +7,7 @@ export interface Env {
   CACHE: KVNamespace;
   ASSETS: Fetcher;
   SITE_URL: string;
-  CONTACT_EMAIL?: string; // Text variable: shown on the site and the legal pages
+  CONTACT_EMAIL?: string; // Text variable: the contact link on the site
   // Text variables (Cloudflare → Settings → Variables). Public: they reach the browser.
   TURNSTILE_SITE_KEY?: string; // Text variable: public key of the Turnstile widget
   TURNSTILE_SECRET?: string;   // Secret: server key of the Turnstile widget

@@ -74,11 +74,12 @@ describe('payments are gone', () => {
     expect((await api.post('/api/creem/webhook', { eventType: 'checkout.completed' }, { 'creem-signature': '00' })).status).toBe(404);
   });
 
-  it('old pricing and refund pages lead home and to the terms, in the same language', async () => {
+  it('removed pages (pricing, refund, terms, privacy) lead home, in the same language', async () => {
     const cases: [string, string][] = [
       ['/pricing', '/'], ['/pricing.html', '/'], ['/ar/pricing', '/ar/'],
-      ['/refund', '/terms'], ['/refund.html', '/terms'], ['/fil/refund', '/fil/terms'], ['/ar/refund', '/ar/terms'],
-      ['/xx/refund', '/terms'],
+      ['/refund', '/'], ['/refund.html', '/'], ['/fil/refund', '/fil/'],
+      ['/terms', '/'], ['/terms.html', '/'], ['/ar/terms', '/ar/'], ['/privacy', '/'], ['/ja/privacy', '/ja/'],
+      ['/xx/terms', '/'],
     ];
     for (const [from, to] of cases) {
       const r = await api.get(from);

@@ -31,8 +31,8 @@ jobs:
           npx wrangler d1 migrations apply sentence-db --local --persist-to .wrangler/ci
       - name: Translations (25 languages)
         run: node scripts/check-i18n.mjs
-      - name: Generated legal and home pages match their source
-        run: node scripts/build-legal.mjs && node scripts/build-home.mjs && git diff --exit-code -- public
+      - name: Generated home pages match their source
+        run: node scripts/build-home.mjs && git diff --exit-code -- public
       - name: Unit tests
         run: npm run test:unit
       - name: Integration tests (Worker + local D1)

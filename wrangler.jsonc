@@ -9,8 +9,8 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    // The Worker answers the API, share links, and the old pricing/refund pages (redirects, since everything is free).
-    "run_worker_first": ["/api/*", "/w/*", "/pricing*", "/refund*", "/*/pricing*", "/*/refund*"]
+    // The Worker answers the API, share links, and the removed pages (pricing, refund, terms, privacy: redirects home).
+    "run_worker_first": ["/api/*", "/w/*", "/pricing*", "/refund*", "/terms*", "/privacy*", "/*/pricing*", "/*/refund*", "/*/terms*", "/*/privacy*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "sentence-db", "database_id": "d265ee97-bd78-4bd7-9138-39af51563aae", "migrations_dir": "worker/migrations" }

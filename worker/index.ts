@@ -43,11 +43,11 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
-    // Pages from the time words were sold: pricing goes home, refunds go to the terms.
-    const old = /^\/(?:([a-z]{2,3})\/)?(pricing|refund)(?:\.html)?\/?$/.exec(url.pathname);
+    // Pages that no longer exist (pricing, refunds, terms, privacy): to the home page in the same language.
+    const old = /^\/(?:([a-z]{2,3})\/)?(pricing|refund|terms|privacy)(?:\.html)?\/?$/.exec(url.pathname);
     if (old) {
       const lang = old[1] && LANG_DIRS.has(old[1]) ? `/${old[1]}` : '';
-      return Response.redirect(`${url.origin}${old[2] === 'pricing' ? `${lang}/` : `${lang}/terms`}`, 301);
+      return Response.redirect(`${url.origin}${lang}/`, 301);
     }
     try {
       if (url.pathname.startsWith('/api/')) return await api(req, env, url);

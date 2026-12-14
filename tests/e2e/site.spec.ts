@@ -32,11 +32,13 @@ test('everything is free: one card, no prices, no pricing page', async ({ page }
   await expect(page.locator('#addBtn')).toContainText('free');
   await expect(page.locator('body')).not.toContainText('$5');
   await expect(page.locator('body')).not.toContainText('$10');
-  await expect(page.locator('footer a[href*="pricing"], footer a[href*="refund"]')).toHaveCount(0);
+  await expect(page.locator('footer a[href*="pricing"], footer a[href*="refund"], footer a[href*="terms"], footer a[href*="privacy"]')).toHaveCount(0);
   await page.goto('/pricing');
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
-  await page.goto('/ar/refund');
-  await expect(page).toHaveURL(/\/ar\/terms$/);
+  await page.goto('/ar/terms');
+  await expect(page).toHaveURL(/\/ar\/$/);
+  await page.goto('/privacy');
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
   expect(errors).toEqual([]);
 });
 
@@ -73,7 +75,7 @@ test('the enforced security policy blocks nothing the pages need', async ({ page
     (window as any).__csp = [];
     document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
   });
-  for (const path of ['/?lang=en', '/ar/', '/sentence', '/privacy', '/ar/terms', '/admin']) {
+  for (const path of ['/?lang=en', '/ar/', '/sentence', '/admin']) {
     await page.goto(path);
     await page.waitForLoadState('load');
     await page.waitForTimeout(400);
@@ -83,10 +85,6 @@ test('the enforced security policy blocks nothing the pages need', async ({ page
     // the theme script inside the page ran (allowed by its hash)
     if (path !== '/admin') expect(await page.evaluate(() => document.documentElement.dataset.theme), path).toMatch(/^(night|paper)$/);
   }
-  // the legal pages' language menu still works without an inline handler
-  await page.goto('/ar/terms');
-  await page.locator('select[data-nav]').selectOption({ index: 0 });
-  await expect(page).not.toHaveURL(/\/ar\/terms$/);
 });
 
 test('two words are refused while typing, not joined', async ({ page }) => {

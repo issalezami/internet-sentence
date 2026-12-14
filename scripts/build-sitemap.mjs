@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 
 const SITE = 'https://theinternetsentence.xyz';
 const LANGS = ['en', 'ar', 'es', 'fr', 'pt', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'tr', 'fa', 'ur', 'hi', 'bn', 'id', 'ms', 'fil', 'vi', 'th', 'zh', 'ja', 'ko', 'sw'];
-const LEGAL = ['terms', 'privacy'];
+const LEGAL = [];   // no legal pages any more
 const today = new Date().toISOString().slice(0, 10);
 const href = (lang, page) => `${SITE}${lang === 'en' ? '' : '/' + lang}/${page}`;
 

@@ -61,7 +61,7 @@ GitHub Actions (`.github/workflows/ci.yml`) يشغّل كل الفحوص على 
 | `GET /api/invite/:code`, `POST /api/invite/redeem` | روابط الهدايا |
 | `POST /api/admin/login` / `logout`، و`GET /api/admin/*` | الإدارة (جلسة HttpOnly + CSRF) |
 | `GET /w/:رقم` | رابط مشاركة كلمة |
-| `/pricing` و`/refund` (وبكل لغة) | تحويل 301 إلى الرئيسية وإلى الشروط، لأن الدفع أُزيل |
+| `/pricing` و`/refund` و`/terms` و`/privacy` (وبكل لغة) | صفحات محذوفة: تحويل 301 إلى الرئيسية بلغتها |
 
 ## مستندات
 

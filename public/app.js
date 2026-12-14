@@ -3,7 +3,6 @@ import { audio, unlockAudio, startMusic, stopMusic, blip, fanfare, sparkle } fro
 import { TR, RTL, ONLINE_LABEL, ANON_LABEL, uiTexts } from './i18n.js';
 import { ensureFlags } from './flags.js';
 ensureFlags();
-import { LEGAL_NAV } from './legal-nav.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -62,7 +61,6 @@ function setLang(lang) {
   renderStats();
   renderShare();
   renderEarlier();
-  renderLegalLinks();
   $('goalTitle').textContent = t.goalTitle;
   $('gPctL').textContent = t.goalPct.replace('{p}', '').trim();
   $('gCountriesL').textContent = t.goalCountries;
@@ -70,14 +68,6 @@ function setLang(lang) {
   $('simgShare').textContent = t.shareImg;
   $('simgSave').textContent = t.saveImg;
   renderGoal();
-}
-function renderLegalLinks() {
-  const labels = LEGAL_NAV[S.lang] || LEGAL_NAV.en;
-  for (const page of ['terms', 'privacy']) {
-    const a = $('lnk-' + page);
-    a.href = S.lang === 'en' || !LEGAL_NAV[S.lang] ? '/' + page : `/${S.lang}/${page}`;
-    a.textContent = labels[page];
-  }
 }
 
 const names = () => { try { return new Intl.DisplayNames([S.lang], { type: 'region' }); } catch { return null; } };
