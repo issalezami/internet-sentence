@@ -105,8 +105,10 @@ describe('configuration check', () => {
     const s = await session(await login());
     const r = await json(adminFetch('/api/admin/health', s));
     expect(r.checks.find((c: any) => c.key === 'TURNSTILE_SECRET').ok).toBe(false);
-    expect(r.checks.find((c: any) => c.key === 'CREEM_WEBHOOK_SECRET').ok).toBe(true);
-    expect(JSON.stringify(r)).not.toContain('test-webhook-secret');
+    expect(r.checks.find((c: any) => c.key === 'IP_SALT')).toBeTruthy();
+    expect(r.checks.some((c: any) => c.key.startsWith('CREEM'))).toBe(false);
+    expect(JSON.stringify(r)).not.toContain('test-ip-salt');
+    expect(JSON.stringify(r)).not.toContain('test-admin-password');
   });
 });
 
@@ -118,7 +120,7 @@ describe('hardening (security review, Dec 2026)', () => {
   });
 
   it('an "Origin: null" request is refused cleanly, not answered with a server error', async () => {
-    for (const path of ['/api/free', '/api/orders', '/api/invite/redeem', '/api/admin/login']) {
+    for (const path of ['/api/free', '/api/invite/redeem', '/api/admin/login']) {
       const r = await SELF.fetch(SITE + path, { method: 'POST', headers: { origin: 'null', 'content-type': 'application/json' }, body: '{}' });
       expect(r.status, path).toBe(403);
     }
@@ -126,8 +128,8 @@ describe('hardening (security review, Dec 2026)', () => {
 
   it('oversized bodies are refused before they are read', async () => {
     const big = JSON.stringify({ word: 'x', pad: 'a'.repeat(70_000) });
-    for (const path of ['/api/free', '/api/orders', '/api/creem/webhook', '/api/csp-report', '/api/hit']) {
-      const r = await SELF.fetch(SITE + path, { method: 'POST', headers: { origin: SITE, 'content-type': 'application/json', 'creem-signature': 'x' }, body: big });
+    for (const path of ['/api/free', '/api/invite/redeem', '/api/csp-report', '/api/hit']) {
+      const r = await SELF.fetch(SITE + path, { method: 'POST', headers: { origin: SITE, 'content-type': 'application/json' }, body: big });
       expect(r.status, path).toBe(413);
     }
   });

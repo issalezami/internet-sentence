@@ -14,12 +14,12 @@ describe('fresh environment', () => {
 describe('free word', () => {
   beforeEach(() => resetSentence(0));
 
-  it('gives one free word per device and skips milestone #1', async () => {
+  it('gives one free word per device, and the first word is milestone #1', async () => {
     const b = await browser();
     const r = await b.post('/api/free', { word: 'hello' });
     expect(r.status).toBe(200);
     const w = await r.json<any>();
-    expect(w.number).toBe(2); // #1 is kept for a paid gold word
+    expect(w.number).toBe(1); // milestones go to whoever reaches them first
     expect(w.country).toBe('OM');
     const again = await b.post('/api/free', { word: 'again' });
     expect(again.status).toBe(409);

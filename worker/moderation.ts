@@ -1,7 +1,7 @@
 // What a word and a name may be (length, characters, offensive words, links).
 import { isOffensive } from './wordfilter';
 import { isOffensiveName } from './wordfilter';
-import { FREE_TIER, LANGS, REGIONS, TIERS, UNKNOWN_COUNTRY } from './config';
+import { FREE_TIER, GIFT_TIER, LANGS, REGIONS, UNKNOWN_COUNTRY } from './config';
 import { HttpError } from './http';
 
 // ───────────── word rules ─────────────
@@ -21,7 +21,7 @@ export function isWordAllowed(word: string): boolean {
 
 export type WordInput = { word: string; tier: number; handle: string | null; country: string; lang: string };
 
-export function parseWordInput(raw: unknown, allowFree = false): WordInput {
+export function parseWordInput(raw: unknown): WordInput {
   if (!raw || typeof raw !== 'object') throw new HttpError(400, 'bad_request');
   const r = raw as Record<string, unknown>;
   const word = typeof r.word === 'string' ? r.word.normalize('NFC').trim() : '';
@@ -31,7 +31,7 @@ export function parseWordInput(raw: unknown, allowFree = false): WordInput {
   if (/[\p{Cc}\p{Cf}]/u.test(word.replace(/‍/g, ''))) throw new HttpError(400, 'invalid_characters');
   if (!isWordAllowed(word)) throw new HttpError(400, 'word_not_allowed');
   const tier = Number(r.tier);
-  if (!(TIERS[tier] || (allowFree && tier === FREE_TIER))) throw new HttpError(400, 'bad_tier');
+  if (tier !== FREE_TIER && tier !== GIFT_TIER) throw new HttpError(400, 'bad_tier');
   const country = typeof r.country === 'string' ? r.country.toUpperCase() : '';
   if (!REGIONS.has(country) && country !== UNKNOWN_COUNTRY) throw new HttpError(400, 'bad_country');
   const lang = typeof r.lang === 'string' && LANGS.has(r.lang) ? r.lang : 'en';

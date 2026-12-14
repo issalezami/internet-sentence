@@ -8,7 +8,7 @@
 // versions are read again only when the version moved.
 import { REGIONS, WORD_COLS } from './config';
 import type { Env } from './env';
-import { MILESTONES, OPEN_SEATS } from './numbering';
+import { MILESTONES } from './numbering';
 
 export type WordRow = { number: number; word: string; tier: number; handle: string | null; country: string };
 type Change = { seq: number; number: number; kind: 'add' | 'hide' | 'show' | 'delete' };
@@ -98,10 +98,9 @@ export async function refreshCaches(env: Env) {
   return s;
 }
 
-/** The number the next free or big word is likely to get (milestone seats are kept for gold words). */
+/** The number the next word will get. */
 export function nextNumber(s: State) {
-  const n = s.lastNumber + 1;
-  return MILESTONES.includes(n) ? n + 1 : n;
+  return s.lastNumber + 1;
 }
 
 export async function newestWords(env: Env): Promise<WordRow[]> {
@@ -113,7 +112,7 @@ export async function totalWords(env: Env) {
 }
 
 /**
- * What changed after `since`: words now visible (new, restored, or a gold word landing in an earlier seat)
+ * What changed after `since`: words now visible (new or restored)
  * and numbers no longer visible. `reset` means the reader is too far behind and should load again.
  */
 export async function changesSince(env: Env, since: number, limit: number, want = 0) {
@@ -142,14 +141,13 @@ let statsMemo: { version: number; value: Record<string, unknown> } | null = null
 export async function stats(env: Env) {
   const s = await current(env);
   if (statsMemo && statsMemo.version === s.version) return statsMemo.value;
-  const [totals, top, open] = await env.DB.batch([
+  const [totals, top] = await env.DB.batch([
     env.DB.prepare(`SELECT COALESCE(SUM(words), 0) AS total_words, COALESCE(SUM(words > 0 AND country <> 'XX'), 0) AS countries,
                     COALESCE(SUM(gold), 0) AS gold_words FROM country_counts`),
     env.DB.prepare(`SELECT country, words FROM country_counts WHERE words > 0 AND country <> 'XX' ORDER BY words DESC LIMIT 6`),
-    env.DB.prepare(OPEN_SEATS),
   ]);
   const value = {
-    ...(totals.results[0] as object), topCountries: top.results, open: (open.results as { m: number }[]).map((r) => r.m),
+    ...(totals.results[0] as object), topCountries: top.results,
     version: s.version, next: nextNumber(s),
   };
   statsMemo = { version: s.version, value };
@@ -196,7 +194,6 @@ export async function overview(env: Env, cc: string) {
   const q = [
     env.DB.prepare(`SELECT number FROM words WHERE hidden = 0 AND tier = 10 ORDER BY number LIMIT 50000`),
     env.DB.prepare(`SELECT number FROM words WHERE hidden = 0 AND number IN (${MILESTONES.join(',')}) ORDER BY number`),
-    env.DB.prepare(OPEN_SEATS),
   ];
   if (key !== '-') q.push(env.DB.prepare(`SELECT number FROM words WHERE hidden = 0 AND country = ?1 ORDER BY number LIMIT 50000`).bind(key));
   const [r, st] = await Promise.all([env.DB.batch(q), stats(env) as Promise<{ total_words?: number; countries?: number }>]);
@@ -209,8 +206,7 @@ export async function overview(env: Env, cc: string) {
     pages: Object.fromEntries(s.pages),
     gold: num(r[0]),
     ms: num(r[1]),
-    open: (r[2].results as { m: number }[]).map((x) => x.m),
-    ...(key !== '-' ? { cc: key, mine: num(r[3]) } : {}),
+    ...(key !== '-' ? { cc: key, mine: num(r[2]) } : {}),
   };
   if (overviewMemo.size > 300) overviewMemo.clear();
   overviewMemo.set(key, { at: Date.now(), version: s.version, body });

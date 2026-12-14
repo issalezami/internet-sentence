@@ -75,10 +75,8 @@ export async function adminRoutes(req: Request, env: Env, url: URL, path: string
       const body = ((await readJson(req)) ?? {}) as { number?: number; hidden?: boolean };
       if (!Number.isInteger(body.number)) throw new HttpError(400, 'bad_request');
       const restore = body.hidden === false;
-      // A refunded word stays out: the buyer got their money back.
-      const r = await env.DB.prepare(`UPDATE words SET hidden = ?2 WHERE number = ?1
-        AND NOT (?2 = 0 AND order_id IN (SELECT id FROM orders WHERE refunded_at IS NOT NULL))`).bind(body.number, restore ? 0 : 1).run();
-      if (restore && !r.meta.changes) throw new HttpError(409, 'refunded');
+      const r = await env.DB.prepare(`UPDATE words SET hidden = ?2 WHERE number = ?1`).bind(body.number, restore ? 0 : 1).run();
+      if (!r.meta.changes) throw new HttpError(404, 'word_not_found');
       await audit(env, actor, restore ? 'restore' : 'hide', body.number as number);
       await refreshCaches(env);
       return json({ ok: true });

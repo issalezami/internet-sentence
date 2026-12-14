@@ -9,7 +9,8 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/w/*"]
+    // The Worker answers the API, share links, and the old pricing/refund pages (redirects, since everything is free).
+    "run_worker_first": ["/api/*", "/w/*", "/pricing*", "/refund*", "/*/pricing*", "/*/refund*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "sentence-db", "database_id": "d265ee97-bd78-4bd7-9138-39af51563aae", "migrations_dir": "worker/migrations" }
@@ -25,9 +26,9 @@
     { "name": "RL_LOOKUP", "namespace_id": "41002", "simple": { "limit": 30, "period": 60 } }
   ],
   "vars": { "SITE_URL": "https://theinternetsentence.xyz", "CONTACT_EMAIL": "contact@theinternetsentence.xyz" },
-  // Keep the Creem text variables you add in the Cloudflare dashboard when the code redeploys.
+  // Keep the text variables you add in the Cloudflare dashboard when the code redeploys.
   "keep_vars": true,
   "observability": { "enabled": true }
-  // Text variables (dashboard): CREEM_PRODUCT_5, CREEM_PRODUCT_10, TURNSTILE_SITE_KEY
-  // Secrets (dashboard, type Secret): CREEM_API_KEY, CREEM_WEBHOOK_SECRET, ADMIN_PAGE_PASSWORD (/admin), IP_SALT, TURNSTILE_SECRET
+  // Text variables (dashboard): TURNSTILE_SITE_KEY
+  // Secrets (dashboard, type Secret): ADMIN_PAGE_PASSWORD (/admin), IP_SALT, TURNSTILE_SECRET
 }

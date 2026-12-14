@@ -16,7 +16,7 @@ for (let i = 0; i < Number(runs); i++) {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__v.cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.interactionId) window.__v.inp = Math.max(window.__v.inp, e.duration); }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
   });
-  // Outside hosts (fonts, Creem) are blocked so the run is about our own page.
+  // Outside hosts (fonts) are blocked so the run is about our own page.
   await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (r) => r.abort());
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForTimeout(1500);

@@ -2,7 +2,6 @@
 // (2 hours, page scripts cannot read it) and a CSRF token that goes with every change. The password is never stored.
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
-const usd = (n) => { const v = Number(n || 0); return '$' + v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); };
 const flag = (cc) => (cc === 'XX' ? '🌍' : cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '');
 const country = (() => { try { const d = new Intl.DisplayNames(['ar'], { type: 'region' }); return (cc) => (cc === 'XX' ? 'غير معروفة' : d.of(cc) || cc); } catch { return (cc) => cc; } })();
 
@@ -54,11 +53,6 @@ function handle(e) { if (e.status === 401 || e.status === 429) { csrf = ''; show
 const SETTING_AR = {
   TURNSTILE_SECRET: 'مفتاح Turnstile السري غير موجود (Secret).',
   TURNSTILE_SITE_KEY: 'مفتاح Turnstile العام غير موجود (Text).',
-  CREEM_API_KEY: 'مفتاح Creem API غير موجود (Secret).',
-  CREEM_LIVE: 'مفتاح Creem تجريبي (creem_test_): ضع المفتاح الحقيقي في CREEM_API_KEY لتقبل دفعات حقيقية.',
-  CREEM_WEBHOOK_SECRET: 'سر Creem Webhook غير موجود (Secret).',
-  CREEM_PRODUCT_5: 'رقم منتج الكلمة الكبيرة ($5) في Creem غير موجود (Text).',
-  CREEM_PRODUCT_10: 'رقم منتج الكلمة الذهبية ($10) في Creem غير موجود (Text).',
   IP_SALT: 'IP_SALT قصير أو غير موجود: اجعله Secret من 32 حرفاً عشوائياً أو أكثر.',
   ADMIN_PAGE_PASSWORD: 'كلمة مرور الإدارة أقصر من 16 حرفاً: غيّر ADMIN_PAGE_PASSWORD (Secret) إلى 16 حرفاً أو أكثر.',
   ADMIN_TOKEN: 'المتغير القديم ADMIN_TOKEN ما زال موجوداً: احذفه من Cloudflare (ADMIN_PAGE_PASSWORD يكفي).',
@@ -66,12 +60,8 @@ const SETTING_AR = {
   RL_LOOKUP: 'حدّ الطلبات للبحث غير مفعّل.',
   TURNSTILE_SECRET_VALID: 'Cloudflare يرفض مفتاح Turnstile السري: انسخ المفتاح السري الجديد من Turnstile وضعه في TURNSTILE_SECRET.',
 };
-async function renderAlerts(p = {}) {
+async function renderAlerts() {
   const items = [];
-  if (p.duplicatePayments) items.push(`${fmt(p.duplicatePayments)} دفع مكرر لكلمة واحدة — استرده من Creem.`);
-  if (p.disputed) items.push(`${fmt(p.disputed)} نزاع بنكي — الكلمة موقوفة حتى يُحسم.`);
-  if (p.partiallyRefunded) items.push(`${fmt(p.partiallyRefunded)} استرداد جزئي — الكلمة باقية.`);
-  if (p.unmatched) items.push(`${fmt(p.unmatched)} حدث من Creem لم يطابق أي طلب — راجع سجلات Worker.`);
   try {
     const h = await api('/admin/health');
     for (const c of h.checks.filter((c) => !c.ok && !c.optional)) items.push(SETTING_AR[c.key] || `${c.key}: ${c.note}`);
@@ -114,33 +104,21 @@ function card(k, v, sub = '', cls = '') {
 }
 
 function renderSummary(s) {
-  const w = s.words, m = s.money;
+  const w = s.words;
   const pill = $('envPill');
-  pill.textContent = s.payEnv === 'live' ? 'الدفع: حقيقي' : 'الدفع: تجريبي';
-  pill.className = 'pill ' + (s.payEnv === 'live' ? 'live' : 'test');
+  pill.textContent = 'الموقع مجاني بالكامل';
+  pill.className = 'pill live';
 
   $('wordCards').replaceChildren(
     card('كلمات في الجملة', fmt(w.visible), `آخر رقم #${fmt(w.last)}`),
     card('اليوم', fmt(w.today), 'كلمة جديدة (بتوقيت عُمان)'),
     card('الدول', fmt(w.countries)),
-    card('ذهبية', fmt(w.gold), '$10', 'gold'),
-    card('كبيرة', fmt(w.big), '$5', 'mint'),
-    card('مجانية', fmt(w.free)),
-    card('محذوفة', fmt(w.hidden), 'إخفاء أو استرداد'),
-    card('ذهبية مهداة', fmt(w.gifted), 'من روابط الهدايا'),
+    card('عادية', fmt(w.free)),
+    card('ذهبية', fmt(w.gold), 'من روابط الهدايا', 'gold'),
+    card('محذوفة', fmt(w.hidden), 'أخفتها الإدارة'),
   );
-  $('moneyCards').replaceChildren(
-    card('إجمالي المبيعات', usd(m.gross), `${fmt(m.orders)} عملية دفع`, 'gold'),
-    card('المُسترد', usd(m.refunded), `${fmt(m.refunds)} استرداد`),
-    card('الصافي قبل الرسوم', usd(m.net)),
-    card('رسوم Creem (تقديري)', usd(m.fees)),
-    card('المتوقع وصوله لك', usd(m.payout), 'تقديري', 'mint'),
-    card('مبيعات اليوم', usd(m.today)),
-    card('دفع لم يكتمل', fmt(s.abandoned7d), 'آخر 7 أيام'),
-  );
-  renderAlerts(s.payments);
+  renderAlerts();
   chart($('chartWords'), s.days, 'words', fmt, '');
-  chart($('chartUsd'), s.days, 'usd', usd, 'usd');
 
   const box = $('countries');
   box.replaceChildren(...(s.countries.length ? s.countries : [{ country: '', n: 0 }]).map((c) => {
@@ -190,14 +168,12 @@ function row(w) {
   tag.textContent = w.tier === 10 ? 'ذهبية' : w.tier === 5 ? 'كبيرة' : 'مجانية';
   type.append(tag);
   if (w.gifted) { const g = document.createElement('span'); g.className = 'tag gold'; g.textContent = 'مهداة'; type.append(' ', g); }
-  if (w.refunded) { const r = document.createElement('span'); r.className = 'tag red'; r.textContent = 'مُستردة'; type.append(' ', r); }
   cell(new Date(w.created_at).toLocaleString('ar-OM', { timeZone: 'Asia/Muscat', dateStyle: 'short', timeStyle: 'short' }), 'hide-sm');
   const act = cell('');
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = w.hidden ? '' : 'danger';
   btn.textContent = w.hidden ? 'إرجاع' : 'حذف';
-  if (w.refunded) { btn.disabled = true; btn.title = 'كلمة مُستردة: لا تُرجع'; }
   btn.onclick = async () => {
     const hide = !w.hidden;
     if (hide && !confirm(`حذف الكلمة #${w.number} «${w.word}» من الجملة؟\nيمكنك إرجاعها لاحقاً من هنا.`)) return;
@@ -207,7 +183,7 @@ function row(w) {
       w.hidden = hide ? 1 : 0;
       tr.replaceWith(row(w));
       api('/admin/summary').then(renderSummary).catch(() => {});
-    } catch (e) { btn.disabled = false; if (e.message === 'refunded') alert('هذه الكلمة مُستردة ولا يمكن إرجاعها.'); else handle(e); }
+    } catch (e) { btn.disabled = false; handle(e); }
   };
   act.append(btn);
   return tr;
@@ -269,7 +245,7 @@ async function loadPartners() {
     const left = document.createElement('div'); left.append(t, ' ', sl);
     head.append(left, newBtn);
     const nums = document.createElement('div'); nums.className = 'nums';
-    for (const [k, v] of [['زيارات', fmt(p.visits)], ['كلمات جلبها', fmt(p.words)], ['مبيعات', `${usd(p.usd)} (${fmt(p.sales)})`]]) {
+    for (const [k, v] of [['زيارات', fmt(p.visits)], ['كلمات جلبها', fmt(p.words)]]) {
       const s = document.createElement('span'); const b = document.createElement('b'); b.className = 'ltr'; b.textContent = v; s.append(k + ': ', b); nums.append(s);
     }
     card.append(head, nums, linkRow('رابط النشر', refUrl(p.slug)));

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseWordInput } from '../../worker/moderation';
 
-const base = { tier: 5, country: 'OM' };
+const base = { tier: 0, country: 'OM' };
 describe('word rules', () => {
   it('stores words in NFC form', () => {
     expect(parseWordInput({ ...base, word: 'Café' }).word).toBe('Café');
@@ -17,8 +17,10 @@ describe('word rules', () => {
     expect(() => parseWordInput({ ...base, word: 'site.com' })).toThrow('word_not_allowed');
     expect(() => parseWordInput({ ...base, word: '@me' })).toThrow('word_not_allowed');
   });
-  it('allows a free word only where asked', () => {
-    expect(() => parseWordInput({ ...base, tier: 0, word: 'hi' })).toThrow('bad_tier');
-    expect(parseWordInput({ ...base, tier: 0, word: 'hi' }, true).tier).toBe(0);
+  it('accepts only normal (free) and gold (gift) words: big words are no longer made', () => {
+    expect(parseWordInput({ ...base, tier: 0, word: 'hi' }).tier).toBe(0);
+    expect(parseWordInput({ ...base, tier: 10, word: 'hi' }).tier).toBe(10);
+    expect(() => parseWordInput({ ...base, tier: 5, word: 'hi' })).toThrow('bad_tier');
+    expect(() => parseWordInput({ ...base, tier: 2, word: 'hi' })).toThrow('bad_tier');
   });
 });

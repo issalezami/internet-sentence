@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 
 const SITE = 'https://theinternetsentence.xyz';
 const LANGS = ['en', 'ar', 'es', 'fr', 'pt', 'de', 'it', 'ru', 'uk', 'pl', 'nl', 'tr', 'fa', 'ur', 'hi', 'bn', 'id', 'ms', 'fil', 'vi', 'th', 'zh', 'ja', 'ko', 'sw'];
-const LEGAL = ['terms', 'privacy', 'refund'];
+const LEGAL = ['terms', 'privacy'];
 const today = new Date().toISOString().slice(0, 10);
 const href = (lang, page) => `${SITE}${lang === 'en' ? '' : '/' + lang}/${page}`;
 
@@ -12,7 +12,6 @@ const home = (lang) => `${SITE}/${lang === 'en' ? '' : lang + '/'}`;   // home p
 const urls = [
   ...LANGS.map((lang) => ({ loc: home(lang), freq: 'hourly', pri: lang === 'en' ? '1.0' : '0.9', page: '' })),
   { loc: `${SITE}/sentence`, freq: 'hourly', pri: '0.9' },
-  { loc: `${SITE}/pricing`, freq: 'monthly', pri: '0.6' },
 ];
 for (const page of LEGAL) for (const lang of LANGS) urls.push({ loc: href(lang, page), freq: 'monthly', pri: '0.3', page });
 

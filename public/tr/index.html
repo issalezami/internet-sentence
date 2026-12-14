@@ -112,6 +112,8 @@ h1 span{display:inline-block;margin-top:10px;background:var(--gold);color:var(--
 .gift div{display:flex;flex-direction:column;gap:4px}
 .gift strong{font-size:19px}
 .gift span{font-size:15px;line-height:1.45}
+.gift.free{background:var(--mint);color:var(--on)}.gift.free.done{background:var(--panel);color:var(--ink)}
+.field:disabled{opacity:.5;cursor:not-allowed}
 .gseat{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;border:3px dashed var(--gold);padding:12px 16px;background:color-mix(in srgb,var(--gold) 12%,transparent);font-weight:700}
 .gseat button{min-height:44px;padding:0 16px;border:3px solid var(--ink);background:var(--gold);color:#16140F;font-weight:700;cursor:pointer}
 .w.seat{border:3px dashed var(--gold);background:color-mix(in srgb,var(--gold) 30%,transparent);color:inherit;font:inherit;font-weight:700;padding:0 8px;cursor:pointer;animation:seatPulse 1.6s ease-in-out infinite}
@@ -397,7 +399,6 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
       </div>
       <div class="gbar" dir="ltr" role="img" id="gBar"><div class="gfill" id="gFill"></div><div id="gMarks"></div></div>
       <p class="gnext" id="gNext"></p>
-      <div class="gseat" id="gSeat" hidden><img src="/icons/trophy.webp" width="44" height="44" alt=""><span id="gSeatText"></span><button type="button" id="gSeatBtn"></button></div>
     </section>
 
     <section class="sentence reveal" dir="ltr" id="sentenceBox">
@@ -448,12 +449,12 @@ html.theming *{transition:background-color .35s,color .35s,border-color .35s!imp
       <span class="small" data-t="copyHint">Instagram, TikTok ve Snapchat için: bağlantıyı kopyala, hikâyene veya biyografine yapıştır.</span>
     </section>
 
-    <section class="why reveal"><div class="hrow"><span class="bob" style="width:52px;flex:none" aria-hidden="true"><img class="i3d" src="/icons/dove.webp" width="160" height="160" alt="" loading="lazy"></span><h2 style="font-size:28px" data-t="whyTitle">Bu neden var?</h2><span class="bob" style="width:40px;flex:none;animation-delay:-1.5s" aria-hidden="true"><img class="i3d" src="/icons/heart.webp" width="160" height="160" alt="" loading="lazy"></span></div><p data-t="why">Tüm internet birlikte bir şey yazabilir mi? İlk kelimen ücretsiz; büyük ve altın kelimeler 5 ve 10 $. Ödül yok, hile yok — sadece insanların yazdığı en uzun cümle, her birimizden bir kelime.</p></section>
+    <section class="why reveal"><div class="hrow"><span class="bob" style="width:52px;flex:none" aria-hidden="true"><img class="i3d" src="/icons/dove.webp" width="160" height="160" alt="" loading="lazy"></span><h2 style="font-size:28px" data-t="whyTitle">Bu neden var?</h2><span class="bob" style="width:40px;flex:none;animation-delay:-1.5s" aria-hidden="true"><img class="i3d" src="/icons/heart.webp" width="160" height="160" alt="" loading="lazy"></span></div><p data-t="why">Tüm internet birlikte bir şey yazabilir mi? Her kelime ücretsiz — her birimize bir tane. Ödül yok, hile yok — sadece insanların yazdığı en uzun cümle, her birimizden bir kelime.</p></section>
   </main>
 
   <footer><div class="wrap small" style="padding-top:22px;padding-bottom:22px;font-size:14px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
     <span data-t="footer">Tüm dünya tarafından, sevgi ve barışla yazıldı · Her kelime kesindir.</span>
-    <nav aria-label="Legal" style="display:flex;gap:16px;flex-wrap:wrap"><a id="lnk-terms" href="/terms">Terms</a><a id="lnk-privacy" href="/privacy">Privacy</a><a id="lnk-refund" href="/refund">Refunds</a><a id="lnk-pricing" href="/pricing">Pricing</a><a id="contact" href="/terms" hidden>Contact</a></nav>
+    <nav aria-label="Legal" style="display:flex;gap:16px;flex-wrap:wrap"><a id="lnk-terms" href="/terms">Terms</a><a id="lnk-privacy" href="/privacy">Privacy</a><a id="contact" href="/terms" hidden>Contact</a></nav>
   </div></footer>
 </div>
 <script type="module" src="/app.js"></script>

@@ -40,7 +40,6 @@ input{background:#0f0e0a;border:1px solid var(--line);border-radius:8px;padding:
 .chart{display:flex;align-items:flex-end;gap:4px;height:130px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 10px 26px;direction:ltr;position:relative}
 .chart .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
 .chart .bar{width:70%;background:var(--blue);border-radius:3px 3px 0 0;min-height:1px}
-.chart .bar.usd{background:var(--gold)}
 .chart .lbl{position:absolute;bottom:-20px;font-size:10px;color:var(--muted)}
 .chart .num{font-size:10px;color:var(--muted)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -109,22 +108,11 @@ tr.off td:last-child{opacity:1}
     <h2>الكلمات</h2>
     <div class="grid" id="wordCards"></div>
 
-    <h2>المال (بالدولار)</h2>
-    <div class="grid" id="moneyCards"></div>
     <div id="alerts" class="alerts" role="status" hidden></div>
     <p id="auditLine" class="audit" hidden></p>
-    <p class="note">الأرقام حسب السعر المعلن ($5 و$10). رسوم Creem تقديرية (3.9% + 40 سنتاً لكل طلب). المرجع النهائي للمبالغ والتحويلات هو لوحة Creem.</p>
 
-    <div class="two">
-      <div>
-        <h2>الكلمات آخر 14 يوماً</h2>
-        <div class="chart" id="chartWords"></div>
-      </div>
-      <div>
-        <h2>المبيعات آخر 14 يوماً ($)</h2>
-        <div class="chart" id="chartUsd"></div>
-      </div>
-    </div>
+    <h2>الكلمات آخر 14 يوماً</h2>
+    <div class="chart" id="chartWords"></div>
 
     <h2>أكثر الدول مشاركة</h2>
     <div class="countries" id="countries"></div>

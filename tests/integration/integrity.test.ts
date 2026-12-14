@@ -1,21 +1,14 @@
 // Word and counter integrity: one count source, a change feed with a version, atomic claims, fresh caches.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { env } from 'cloudflare:test';
-import { ADMIN, api, browser, json, creemEvent, resetSentence, seedWords, sql, checkoutEvent, moneyBackEvent } from './helpers';
+import { ADMIN, api, browser, freeWord, json, resetSentence, seedWords, sql } from './helpers';
 
 const setSeq = (n: number) => env.DB.prepare(`UPDATE sqlite_sequence SET seq = ?1 WHERE name = 'words'`).bind(n).run();
-async function paidGold(word = 'gold') {
-  const b = await browser();
-  const { orderId } = await json(b.post('/api/orders', { word, tier: 10 }));
-  await creemEvent(checkoutEvent(orderId, 'txn_' + orderId.slice(0, 12), 'prod_test_10'));
-  return (await json(api.get(`/api/orders/${orderId}`))).number as number;
-}
 
 describe('fresh environment', () => {
-  it('starts with no words and no orders (no test seed)', async () => {
+  it('starts with no words (no test seed)', async () => {
     // Runs before any reset: only the migrations have touched this database.
     expect((await sql(`SELECT COUNT(*) AS n FROM words`))[0].n).toBe(0);
-    expect((await sql(`SELECT COUNT(*) AS n FROM orders`))[0].n).toBe(0);
   });
 });
 
@@ -28,17 +21,17 @@ describe('change feed', () => {
     const s = await json(api.get('/api/sentence?limit=50'));
     expect(typeof s.version).toBe('number');
     expect(s.total).toBe(2);
-    expect(s.next).toBe(101); // #100 is a milestone seat kept for gold
+    expect(s.next).toBe(100); // milestones are not held back: #100 is simply next
   });
 
-  it('a gold word filling an earlier seat reaches a reader who is past that number', async () => {
-    await seedWords([{ number: 2 }, { number: 3 }]);
-    await setSeq(3);
+  it('a new word reaches a reader through the change feed', async () => {
+    await seedWords([{ number: 1 }, { number: 2 }]);
     const first = await json(api.get('/api/sentence?limit=50'));
-    expect(await paidGold()).toBe(1);
+    expect((await freeWord('new')).number).toBe(3);
     const feed = await json(api.get(`/api/sentence?since=${first.version}`));
-    expect(feed.words.map((w: any) => w.number)).toContain(1);
+    expect(feed.words.map((w: any) => w.number)).toEqual([3]);
     expect(feed.total).toBe(3);
+    expect(feed.next).toBe(4);
     expect(feed.version).toBeGreaterThan(first.version);
   });
 
@@ -97,18 +90,20 @@ describe('atomic claims', () => {
 describe('sentence pages stay fresh', () => {
   beforeEach(() => resetSentence(0));
 
-  it('a gold word landing on seat #100 of a full, cached page shows on that page', async () => {
-    await env.DB.prepare(`WITH RECURSIVE n(x) AS (SELECT 2 UNION ALL SELECT x + 1 FROM n WHERE x < 520)
+  it('hiding and restoring a word on a full, cached page shows on that page', async () => {
+    await env.DB.prepare(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 520)
       INSERT INTO words (number, order_id, word, tier, handle, country, lang, hidden, created_at)
-      SELECT x, 'seed_' || x, 'w' || x, 0, NULL, 'OM', 'en', 0, '2026-01-01T00:00:00Z' FROM n WHERE x <> 100`).run();
+      SELECT x, 'seed_' || x, 'w' || x, 0, NULL, 'OM', 'en', 0, '2026-01-01T00:00:00Z' FROM n`).run();
     await setSeq(520);
     const before = await json(api.get('/api/chunk/0'));
     expect(before.full).toBe(true);
-    expect(before.words.some((w: any) => w.number === 100)).toBe(false);
-    expect(await paidGold()).toBe(1);
-    expect(await paidGold('second')).toBe(100);
-    const after = await json(api.get('/api/chunk/0'));
-    expect(after.words.some((w: any) => w.number === 100)).toBe(true);
+    expect(before.words.some((w: any) => w.number === 100)).toBe(true);
+    expect((await api.post('/api/admin/hide', { number: 100 }, ADMIN)).status).toBe(200);
+    const hidden = await json(api.get('/api/chunk/0'));
+    expect(hidden.words.some((w: any) => w.number === 100)).toBe(false);
+    expect((await api.post('/api/admin/hide', { number: 100, hidden: false }, ADMIN)).status).toBe(200);
+    const back = await json(api.get('/api/chunk/0'));
+    expect(back.words.some((w: any) => w.number === 100)).toBe(true);
   });
 });
 

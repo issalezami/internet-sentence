@@ -4,10 +4,9 @@ import { FREE_PER_IP_PER_DAY, FREE_TIER, WORD_COLS, visitorCountry } from '../co
 import type { Env } from '../env';
 import { HttpError, checkOrigin, json, now, randomId, readJson, readText, sha256 } from '../http';
 import { parseWordInput } from '../moderation';
-import { NEXT_PLAIN } from '../numbering';
+import { NEXT_NUMBER } from '../numbering';
 import { REF_SQL, parseRef } from '../partners';
 import { search } from '../search';
-import { paymentsReady } from '../payments';
 import { deviceCookie, deviceHash, freeUsed, limit, readDevice, requireHuman } from '../security';
 
 export async function wordRoutes(req: Request, env: Env, url: URL, path: string, method: string): Promise<Response | null> {
@@ -22,7 +21,6 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
   if (method === 'GET' && path === '/config') {
     const dev = readDevice(req);
     return json({
-      payments: paymentsReady(env),
       turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
       freeUsed: dev.known ? await freeUsed(env, dev.id) : false,
       siteUrl: env.SITE_URL || url.origin,
@@ -35,7 +33,7 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
     await limit(env.RL_WRITE, `free:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
     checkOrigin(req, url);
     const body = ((await readJson(req)) ?? {}) as Record<string, unknown>;
-    const input = parseWordInput({ ...body, tier: FREE_TIER, country: visitorCountry(req) }, true);
+    const input = parseWordInput({ ...body, tier: FREE_TIER, country: visitorCountry(req) });
     const dev = readDevice(req);
     if (!dev.known) throw new HttpError(400, 'no_device'); // the page sets the cookie via /api/config first
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
@@ -55,7 +53,7 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
       env.DB.prepare(`INSERT OR IGNORE INTO free_claims (device_hash, ip_hash, created_at, op_id) VALUES (?1, ?2, ?3, ?4)`).bind(devHash, ipHash, t, op),
       env.DB.prepare(
         `INSERT INTO words (number, order_id, word, tier, handle, country, lang, created_at, ref)
-         SELECT ${NEXT_PLAIN}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ${REF_SQL('?8')} WHERE EXISTS (SELECT 1 FROM free_claims WHERE op_id = ?1)`
+         SELECT ${NEXT_NUMBER}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ${REF_SQL('?8')} WHERE EXISTS (SELECT 1 FROM free_claims WHERE op_id = ?1)`
       ).bind(op, input.word, FREE_TIER, input.handle, input.country, input.lang, t, parseRef(body.ref)),
       env.DB.prepare(`UPDATE free_claims SET word_number = (SELECT number FROM words WHERE order_id = ?1) WHERE op_id = ?1`).bind(op),
     ]);

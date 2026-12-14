@@ -1,10 +1,10 @@
 // Public routes for partner visits and gift links.
 import { refreshCaches } from '../cache';
-import { visitorCountry } from '../config';
+import { GIFT_TIER, visitorCountry } from '../config';
 import type { Env } from '../env';
 import { HttpError, checkOrigin, json, now, randomId, readJson } from '../http';
 import { parseWordInput } from '../moderation';
-import { NEXT_PLAIN } from '../numbering';
+import { NEXT_NUMBER } from '../numbering';
 import { cleanInvite, inviteProblem, parseRef } from '../partners';
 import { limit, requireHuman } from '../security';
 
@@ -29,13 +29,13 @@ export async function partnerRoutes(req: Request, env: Env, url: URL, path: stri
     return json({ ok: true, expiresAt: inv!.expires_at });
   }
 
-  // Gift link: one free gold word. Takes the next ordinary place: milestone seats stay for paid gold words.
+  // Gift link: one gold word, for partners (celebrities, creators). It takes the next number like any word.
   if (method === 'POST' && path === '/invite/redeem') {
     await limit(env.RL_WRITE, `redeem:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
     checkOrigin(req, url);
     const body = ((await readJson(req)) ?? {}) as Record<string, unknown>;
     const code = cleanInvite(body.code);
-    const input = parseWordInput({ ...body, tier: 10, country: visitorCountry(req) });
+    const input = parseWordInput({ ...body, tier: GIFT_TIER, country: visitorCountry(req) });
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
     await requireHuman(env, body.turnstile, ip);
     const problem = await inviteProblem(env, code);
@@ -46,7 +46,7 @@ export async function partnerRoutes(req: Request, env: Env, url: URL, path: stri
       env.DB.prepare(`UPDATE invites SET used_at = ?2, op_id = ?3 WHERE code = ?1 AND used_at IS NULL AND revoked = 0 AND expires_at > ?2`).bind(code, stamp, op),
       env.DB.prepare(
         `INSERT OR IGNORE INTO words (number, order_id, word, tier, handle, country, lang, created_at, ref)
-         SELECT ${NEXT_PLAIN}, ?2, ?3, 10, ?4, ?5, ?6, ?7, partner FROM invites WHERE code = ?1 AND op_id = ?8`
+         SELECT ${NEXT_NUMBER}, ?2, ?3, 10, ?4, ?5, ?6, ?7, partner FROM invites WHERE code = ?1 AND op_id = ?8`
       ).bind(code, orderId, input.word, input.handle, input.country, input.lang, stamp, op),
       env.DB.prepare(`UPDATE invites SET word_number = (SELECT number FROM words WHERE order_id = ?2) WHERE code = ?1 AND op_id = ?3`).bind(code, orderId, op),
     ]);

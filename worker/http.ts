@@ -39,9 +39,8 @@ export function checkOrigin(req: Request, url: URL, required = false) {
   if (host !== url.host) throw new HttpError(403, 'bad_origin');
 }
 
-/** Largest body we read: words, names and admin forms are tiny; Creem's webhook is a few KB. */
+/** Largest body we read: words, names and admin forms are tiny. */
 export const MAX_BODY = 16 * 1024;
-export const MAX_WEBHOOK_BODY = 64 * 1024;
 
 /** Reads the body as text, refusing (413) anything over `max` bytes before it is all in memory. */
 export async function readText(req: Request, max = MAX_BODY): Promise<string> {

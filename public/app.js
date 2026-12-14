@@ -1,4 +1,4 @@
-// The Internet Sentence — live site. Talks to the Worker API (/api/*); paid words go through Creem's hosted checkout.
+// The Internet Sentence — live site. Talks to the Worker API (/api/*). Everything is free: one word per device.
 import { audio, unlockAudio, startMusic, stopMusic, blip, fanfare, sparkle } from './music.js';
 import { TR, RTL, ONLINE_LABEL, ANON_LABEL, uiTexts } from './i18n.js';
 import { ensureFlags } from './flags.js';
@@ -43,8 +43,6 @@ function setLang(lang) {
   store.set('lang', S.lang);
   const t = uiTexts(S.lang);
   $('handleLabel').textContent = t.nameLabel;
-  t.tiers = [t.tier1, t.tier2, t.tier3];
-  t.notes = [t.note1, t.note2, t.note3];
   S.t = t;
   renderThemeBtn();
   $('onlineLabel').textContent = ONLINE_LABEL[S.lang] || ONLINE_LABEL.en;
@@ -75,12 +73,11 @@ function setLang(lang) {
 }
 function renderLegalLinks() {
   const labels = LEGAL_NAV[S.lang] || LEGAL_NAV.en;
-  for (const page of ['terms', 'privacy', 'refund']) {
+  for (const page of ['terms', 'privacy']) {
     const a = $('lnk-' + page);
     a.href = S.lang === 'en' || !LEGAL_NAV[S.lang] ? '/' + page : `/${S.lang}/${page}`;
     a.textContent = labels[page];
   }
-  $('lnk-pricing').textContent = labels.pricing || 'Pricing';   // the pricing page is English only
 }
 
 const names = () => { try { return new Intl.DisplayNames([S.lang], { type: 'region' }); } catch { return null; } };
@@ -114,18 +111,13 @@ function wordHtml(w, isNew) {
   return `<span class="${cls}" data-n="${w.number}"${focus}><span class="fl" aria-hidden="true">${flag(w.country)}</span>${esc(w.word)}</span> `;
 }
 function renderWords(newFrom = Infinity) {
-  const seats = S.stats?.open || [];
-  $('words').innerHTML = S.words.map((w, i) => {
-    const prev = i ? S.words[i - 1].number : 0;
-    const gap = seats.filter((m) => m > prev && m < w.number).map((m) => `<button type="button" class="w seat" data-seat="${m}">#${fmt(m)} ?</button> `).join('');
-    return gap + wordHtml(w, w.number >= newFrom);
-  }).join('');
+  $('words').innerHTML = S.words.map((w) => wordHtml(w, w.number >= newFrom)).join('');
   tip.refresh();
   // When the sentence box is shorter than its words (one-screen desktop layout), keep the newest in view.
   const box = $('sentenceBox');
   if (box.scrollHeight > box.clientHeight + 4) box.scrollTop = box.scrollHeight;
   renderGoal();
-  // The server says which number comes next (numbers skip milestone seats, so it is not total + 1).
+  // The server says which number comes next (hidden words keep their numbers, so it is not total + 1).
   $('nextNo').textContent = '#' + fmt(S.next ?? latestNo() + 1);
   $('pTotal').textContent = fmt(S.total);
   renderEarlier();
@@ -144,13 +136,6 @@ function pctText(total) {
   if (p >= 1) return p.toFixed(p >= 10 ? 0 : 1) + '%';
   return new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 }).format(p) + '%';
 }
-// Milestone seats are gold only (the server enforces it); the earliest open one goes to the next gold word.
-const openSeat = () => S.stats?.open?.[0] || 0;
-function takeSeat() {
-  S.tier = 10; renderTiers();
-  $('addCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  setTimeout(() => $('word').focus({ preventScroll: true }), 500);
-}
 function renderGoal() {
   if (!S.t.goalTitle || !$('gCount')) return;
   const total = S.total || 0, last = latestNo();
@@ -162,9 +147,6 @@ function renderGoal() {
   $('gMarks').innerHTML = MILESTONES.map((m, i) => `<div class="gmark${last >= m ? ' done' : ''}" style="left:${logPos(m)}%"><span>${MS_LABEL[i]}</span></div>`).join('');
   const next = MILESTONES.find((m) => m > last);
   $('gNext').textContent = next ? S.t.goalNext.replace('{n}', fmt(next - last)).replace('{m}', fmt(next)) : '';
-  const seat = openSeat();
-  $('gSeat').hidden = !seat;
-  if (seat) { $('gSeatText').textContent = S.t.msWaiting.replace('{m}', fmt(seat)); $('gSeatBtn').textContent = S.t.msTake.replace('{m}', fmt(seat)); }
 }
 
 // ───────── share as image ─────────
@@ -380,34 +362,34 @@ function renderPreview() {
   const p = $('preview');
   // The preview shows the word exactly as it will be saved, in the chosen tier's look.
   p.innerHTML = word && !problem ? `<span class="fl" aria-hidden="true">${flag(S.country)}</span>${esc(word)}` : '';
-  p.className = 'preview ' + (S.tier === 10 ? 't10' : S.tier === 5 ? 't5' : '');
+  p.className = 'preview ' + (S.tier === 10 ? 't10' : '');
   if (problem) showError(problem);
   else if (['oneWord', 'tooLong'].includes(S.errKey)) showError(null);
 }
 
-// ───────── tiers & button ─────────
-const TIER_ICON = { 0: 'dove', 5: 'gem', 10: 'crown' };
-const TIER_LIST = [0, 5, 10];
+// ───────── the add card ─────────
+// Every word is free: one per device. Gift links (below) make a gold word instead.
 function renderTiers() {
   const t = S.t;
   if (S.invite) return renderGift();
-  if (S.freeUsed && S.tier === 0) S.tier = 5;
-  $('tiers').innerHTML = TIER_LIST.map((p, i) => {
-    const off = p === 0 && S.freeUsed;
-    const price = p === 0 ? esc(t.free) : `<span dir="ltr">$${p}</span>`;
-    return `<button type="button" class="tier ${p === 10 ? 'gold' : ''} ${p === 0 ? 'free' : ''}" data-tier="${p}" aria-pressed="${p === S.tier}" ${off ? 'disabled' : ''}><img class="ico i3d" src="/icons/${TIER_ICON[p]}.webp" width="160" height="160" alt=""><strong>${price}</strong><span>${esc(p === 0 ? t.tiers[0] : t.tiers[i])}</span></button>`;
-  }).join('');
-  $('tierNote').textContent = S.tier === 10 && openSeat() ? `🏆 ${t.msBecomes.replace('{m}', fmt(openSeat()))}` : S.tier === 0 ? t.freeNote : S.freeUsed && S.tier === 5 ? t.freeUsed : t.notes[TIER_LIST.indexOf(S.tier)];
-  const label = S.tier === 0 ? esc(t.freeAdd) : `${esc(t.add)} \u2066$${S.tier}\u2069`;
-  $('addBtn').innerHTML = S.busy ? '…' : `<img class="ico i3d" src="/icons/sparkles.webp" width="160" height="160" alt=""><span>${label}</span>`;
-  $('tsBox').hidden = S.tier !== 0 || !S.cfg?.turnstileSiteKey;
-  if (S.tier === 0) loadTurnstile();
+  S.tier = 0;
+  const done = S.freeUsed;
+  $('tiers').innerHTML = `<div class="gift free${done ? ' done' : ''}"><img class="ico i3d" src="/icons/${done ? 'party' : 'dove'}.webp" width="160" height="160" alt=""><div><strong>${esc(done ? t.freeUsed : t.free)}</strong><span>${esc(done ? t.alreadyUsed : t.freeNote)}</span></div></div>`;
+  $('tierNote').textContent = '';
+  $('word').disabled = done;
+  $('handle').disabled = done;
+  $('addBtn').disabled = done || !!S.busy;
+  $('addBtn').hidden = done;
+  $('addBtn').innerHTML = S.busy ? '…' : `<img class="ico i3d" src="/icons/sparkles.webp" width="160" height="160" alt=""><span>${esc(t.freeAdd)}</span>`;
+  $('tsBox').hidden = done || !S.cfg?.turnstileSiteKey;
+  if (!done) loadTurnstile();
   renderPreview();
 }
 /** Gift link mode: no prices, one gold word for free (still behind the bot check). */
 function renderGift() {
   const t = S.t;
   S.tier = 10;
+  $('word').disabled = false; $('handle').disabled = false; $('addBtn').hidden = false; $('addBtn').disabled = !!S.busy;
   const until = new Date(S.invite.expiresAt).toLocaleDateString(S.lang, { day: 'numeric', month: 'long' });
   $('tiers').innerHTML = `<div class="gift"><img class="ico i3d" src="/icons/crown.webp" width="160" height="160" alt=""><div><strong>${esc(t.giftTitle)}</strong><span>${esc(t.giftSub.replace('{date}', until))}</span></div></div>`;
   $('tierNote').textContent = '';
@@ -418,7 +400,6 @@ function renderGift() {
 }
 function leaveGift(msgKey) {
   S.invite = null; sessionStorage.removeItem('invite');
-  S.tier = S.freeUsed ? 5 : 0;
   renderTiers();
   if (msgKey) showError(msgKey);
 }
@@ -468,19 +449,10 @@ async function addGiftWord(word, handle) {
     }
     store.set('handle', handle || '');
     S.invite = null; sessionStorage.removeItem('invite');
-    S.tier = S.freeUsed ? 5 : 0;
     wordLanded({ ...data, tier: 10 });
   } catch { setBusy(false); showError('payError'); }
 }
 
-$('words').addEventListener('click', (e) => { if (e.target.closest('.seat')) takeSeat(); });
-$('gSeatBtn').addEventListener('click', takeSeat);
-$('tiers').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-tier]');
-  if (!b || b.disabled) return;
-  S.tier = Number(b.dataset.tier);
-  renderTiers();
-});
 $('word').addEventListener('input', (e) => { S.draft = e.target.value; renderPreview(); });
 
 // ───────── stats ─────────
@@ -641,7 +613,7 @@ async function poll() {
     if (r.total !== undefined) S.total = r.total;
     else S.total += fresh.length;
     if (!fresh.length && !gone.size) { if (r.total !== undefined) renderGoal(); return; }
-    // Merge by number: a gold word may land in an earlier milestone seat, not only at the end.
+    // Merge by number: a restored word comes back in its own place, not only at the end.
     S.words = S.words.filter((w) => !gone.has(w.number)).concat(fresh).sort((a, b) => a.number - b.number).slice(-50);
     renderWords(fresh.length ? Math.min(...fresh.map((w) => w.number)) : Infinity);
     const w = fresh.at(-1);
@@ -649,20 +621,16 @@ async function poll() {
       if (!S.mine || w.number !== S.mine.number) toast(w);
       blip(w.tier);
     }
-    if (fresh.some((x) => x.tier === 10)) loadStats();   // an open seat may have been taken
   } catch {}
 }
 async function loadStats() {
   try {
-    const before = (S.stats?.open || []).join();
     S.stats = await fetch('/api/stats').then((x) => x.json());
     renderStats();
-    // A gold word took an open milestone seat: it sits back in the sentence, so reload the latest words.
-    if (before && before !== (S.stats.open || []).join()) loadSentence();
   } catch {}
 }
 
-// ───────── checkout (Creem) ─────────
+// ───────── adding a word ─────────
 function showError(key) {
   S.errKey = key;
   const el = $('err');
@@ -675,7 +643,7 @@ function showBotError(code) {
   showError('botFail');
   if (code) $('err').textContent += ` (${code})`;
 }
-function setBusy(b) { S.busy = b; $('addBtn').disabled = b; renderTiers(); }
+function setBusy(b) { S.busy = b; renderTiers(); }
 
 // Same rule as the server: letters of any script, digits, _ and . — up to 24, no spaces or links.
 function cleanHandle(raw) {
@@ -690,33 +658,14 @@ async function addWord() {
   if (problem) { $('word').focus(); return showError(problem); }
   const handle = cleanHandle($('handle').value);
   if (handle === false) { $('handle').focus(); return showError('badHandle'); }
+  if (S.busy) return;
   if (S.invite) return addGiftWord(word, handle);
-  if (S.tier === 0) return addFreeWord(word, handle);
-  if (!S.cfg?.payments) return showError('notReady');
-  if (S.busy) return;                         // a checkout is already opening or open
-  setBusy(true);
-  try {
-    const res = await fetch('/api/orders', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ word, tier: S.tier, lang: S.lang, handle, ref: currentRef(), checkoutKey: checkoutKey(word, S.tier) }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setBusy(false);
-      if (data.error === 'bad_handle') { $('handle').focus(); return showError('badHandle'); }
-      if (data.error === 'word_not_allowed') { $('word').focus(); return showError('badWord'); }
-      return showError(data.error === 'payments_not_configured' ? 'notReady' : 'payError');
-    }
-    store.set('handle', handle || '');
-    S.orderId = data.orderId;
-    if (data.paid) return waitForWord();     // this draft was already paid for: just show its word
-    // Creem's page takes the payment, then sends the visitor back to /?paid=<order id>.
-    location.href = data.checkoutUrl;
-  } catch { setBusy(false); showError('payError'); }
+  if (S.freeUsed) return showError('alreadyUsed');
+  return addFreeWord(word, handle);
 }
 $('addBtn').onclick = () => { unlockAudio(); addWord(); };
 
-/** Your word is in the sentence (free or paid): show it, celebrate, invite sharing. */
+/** Your word is in the sentence: show it, celebrate, invite sharing. */
 async function wordLanded(d) {
   if (d.country) S.country = d.country;      // the server's answer is the truth
   S.mine = { number: d.number, word: d.word, tier: d.tier ?? S.tier, country: S.country, handle: store.get('handle') || null };
@@ -792,11 +741,11 @@ async function addFreeWord(word, handle) {
       setBusy(false);
       if (data.error === 'bot_check') return showBotError('srv:' + (data.codes || []).join(','));
       const map = { free_used: 'alreadyUsed', too_many_free: 'tooMany', word_not_allowed: 'badWord', bad_handle: 'badHandle' };
-      if (data.error === 'free_used') { S.freeUsed = true; S.tier = 5; renderTiers(); }
+      if (data.error === 'free_used') { S.freeUsed = true; renderTiers(); }
       return showError(map[data.error] || 'payError');
     }
     store.set('handle', handle || '');
-    S.freeUsed = true; S.tier = 5;
+    S.freeUsed = true;
     wordLanded(data);
   } catch { setBusy(false); showError('payError'); }
 }
@@ -821,87 +770,6 @@ function mountGlobe() {
     .catch((e) => { console.warn('globe not loaded', e); host.remove(); });
 }
 
-// One key per draft (word + tier): a double click, a second try or a reload reuses the same order.
-function checkoutKey(word, tier) {
-  const draft = `${tier}:${word}`;
-  let saved = null;
-  try { saved = JSON.parse(store.get('checkoutKey') || 'null'); } catch {}
-  if (saved?.draft === draft) return saved.key;
-  const key = 'k_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
-  store.set('checkoutKey', JSON.stringify({ draft, key }));
-  return key;
-}
-function forgetPendingOrder() { store.set('pendingOrder', ''); store.set('checkoutKey', ''); }
-
-/** After payment, Creem tells our server by webhook. We wait for the word to exist (usually 1–5 s). */
-async function waitForWord(tries = 30) {
-  if (!S.orderId) return;
-  S.waiting = true;
-  showStatus(S.t.confirming);
-  for (let i = 0; i < tries; i++) {
-    const res = await fetch(`/api/orders/${S.orderId}`).catch(() => null);
-    const d = res ? await res.json().catch(() => null) : null;
-    if (res?.status === 200 && d) {
-      forgetPendingOrder();
-      S.waiting = false; setBusy(false);
-      if (d.state === 'refunded') return showStatus(S.t.orderRefunded);
-      if (d.state === 'disputed') return showStatus(S.t.orderDisputed);
-      return wordLanded(d);
-    }
-    if (d?.state === 'failed') { forgetPendingOrder(); S.waiting = false; setBusy(false); return showStatus(S.t.orderFailed); }
-    if (d?.state === 'stuck') break;
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  S.waiting = false; setBusy(false);
-  showStatus(S.t.stillPending, true);
-}
-/** A status line under the add button; with `check`, a button to ask the server again. */
-function showStatus(text, check = false) {
-  const el = $('err');
-  el.hidden = false;
-  el.textContent = text + ' ';
-  if (check) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'linkbtn'; b.textContent = S.t.checkStatus;
-    b.onclick = () => waitForWord(5);
-    el.append(b);
-  }
-}
-/**
- * Back from Creem's checkout on /?paid=<order id> (Creem adds its own ids after it). The page keeps the
- * order until its word lands, cleans the address bar, and waits for the webhook.
- */
-function returnFromCheckout() {
-  const q = new URLSearchParams(location.search);
-  const id = q.get('paid');
-  if (id === null) return false;
-  for (const k of ['paid', 'checkout_id', 'order_id', 'customer_id', 'subscription_id', 'product_id', 'request_id', 'signature']) q.delete(k);
-  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-  if (!/^[0-9a-f]{32}$/.test(id)) return false;
-  store.set('pendingOrder', JSON.stringify({ id, at: Date.now() }));
-  S.orderId = id;
-  waitForWord();
-  return true;
-}
-// Back from Creem with the browser's back button: the page comes from the cache with the button still busy.
-window.addEventListener('pageshow', (e) => { if (e.persisted && S.busy && !S.waiting) setBusy(false); });
-
-/** A payment started before a reload or on another visit: finish it here. */
-async function resumeOrder() {
-  let p = null;
-  try { p = JSON.parse(store.get('pendingOrder') || 'null'); } catch {}
-  if (!p?.id || !/^[0-9a-f]{32}$/.test(p.id) || Date.now() - p.at > 3 * 86400_000) return;
-  const res = await fetch(`/api/orders/${p.id}`).catch(() => null);
-  const d = res ? await res.json().catch(() => null) : null;
-  if (!d) return;
-  S.orderId = p.id;
-  if (res.status === 200) {
-    if (S.mine?.number === d.number) return forgetPendingOrder();
-    return waitForWord(1);
-  }
-  if (d.state === 'failed') return forgetPendingOrder();   // never paid: nothing to show
-  showStatus(d.state === 'stuck' ? S.t.orderStuck : S.t.resumeNote, true);
-}
 
 function celebrate() {
   const colors = ['#F2C14E', '#E0533D', '#9ED9B8', '#8FB8F2', '#F4A7A0'];
@@ -1047,10 +915,8 @@ function setupMotion() {
   renderTiers();
   if (S.giftBad) showError('giftBad');
   await Promise.allSettled([loadSentence(), loadStats(), checkMine()]);
-  if (!returnFromCheckout()) resumeOrder();
   mountGlobe();
   renderShare();
   schedulePoll();
   setInterval(() => { if (!document.hidden) loadStats(); }, 30000);
-  if (new URLSearchParams(location.search).get('gold')) setTimeout(takeSeat, 400);   // from an open seat on /sentence
 })();

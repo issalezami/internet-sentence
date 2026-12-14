@@ -4,6 +4,5 @@ declare namespace Cloudflare {
     DB: D1Database;
     CACHE: KVNamespace;
     TEST_MIGRATIONS: import('@cloudflare/vitest-plugin').D1Migration[];
-    CREEM_WEBHOOK_SECRET: string;
   }
 }

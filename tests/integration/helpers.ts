@@ -1,4 +1,4 @@
-// Shared helpers for integration tests: talk to the Worker the way a browser and Creem would.
+// Shared helpers for integration tests: talk to the Worker the way a browser would.
 import { SELF, env } from 'cloudflare:test';
 
 export const SITE = 'https://theinternetsentence.xyz';
@@ -24,49 +24,29 @@ export const api = {
 
 export async function json<T = any>(r: Response | Promise<Response>): Promise<T> { return (await (await r).json()) as T; }
 
-/** Sign a webhook body the way Creem does: creem-signature = hex HMAC-SHA256(secret, body). */
-export async function signCreem(body: string, secret = env.CREEM_WEBHOOK_SECRET) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+/** One free word from a new browser (its own device and network). */
+export async function freeWord(word: string, country = 'OM') {
+  const b = await browser(undefined, country);
+  const r = await b.post('/api/free', { word });
+  if (r.status !== 200) throw new Error(`free word ${word}: ${r.status} ${await r.text()}`);
+  return (await r.json()) as { number: number; tier: number; total: number };
 }
 
-export async function creemEvent(event: Record<string, unknown>) {
-  const body = JSON.stringify(event);
-  return SELF.fetch(`${SITE}/api/creem/webhook`, { method: 'POST', headers: { 'creem-signature': await signCreem(body), 'content-type': 'application/json' }, body });
-}
-
-let evSeq = 0;
-const evId = () => `evt_${++evSeq}_${Math.random().toString(36).slice(2)}`;
-/** checkout.completed for an order, paid for the given product (shaped like Creem's payload). */
-export function checkoutEvent(orderId: string, creemOrderId: string, productId: string, extra: Record<string, unknown> = {}) {
-  return {
-    id: evId(), eventType: 'checkout.completed', created_at: Date.now(),
-    object: {
-      id: 'ch_' + orderId, object: 'checkout', mode: 'test', status: 'completed', request_id: orderId, units: 1,
-      metadata: { order_id: orderId },
-      product: { id: productId, price: productId.endsWith('_10') ? 1000 : 500, currency: 'USD' },
-      order: { id: creemOrderId, status: 'paid', amount: 500, amount_paid: 500, currency: 'USD', transaction: 'tran_' + creemOrderId },
-      customer: { id: 'cust_1', email: 'buyer@example.test' },
-      ...extra,
-    },
-  };
-}
-
-/** refund.created (or dispute.created) for a Creem order. */
-export function moneyBackEvent(creemOrderId: string, type: 'refund.created' | 'dispute.created' = 'refund.created', extra: Record<string, unknown> = {}) {
-  return {
-    id: evId(), eventType: type, created_at: Date.now(),
-    object: { id: 'ref_' + Math.random().toString(36).slice(2), status: 'succeeded', refund_amount: 500, refund_currency: 'USD',
-      order: { id: creemOrderId, amount: 500, amount_paid: 500 }, ...extra },
-  };
+/** One gold word through a new partner's gift link. */
+export async function giftWord(word = 'gold') {
+  const slug = 'p' + Math.random().toString(36).slice(2, 10);
+  const made = await json(api.post('/api/admin/partners', { name: 'Star', slug }, ADMIN));
+  const b = await browser();
+  const r = await b.post('/api/invite/redeem', { code: made.invite.code, word });
+  if (r.status !== 200) throw new Error(`gift word ${word}: ${r.status}`);
+  return (await r.json()) as { number: number; tier: number };
 }
 
 export async function sql<T = any>(q: string, ...args: unknown[]): Promise<T[]> {
   return (await env.DB.prepare(q).bind(...args).all<T>()).results;
 }
 
-/** Start the sentence from a known state: remove every word, order and claim, set the next number. */
+/** Start the sentence from a known state: remove every word, old order and claim, set the next number. */
 export async function resetSentence(seq = 0) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM words'), env.DB.prepare('DELETE FROM orders'), env.DB.prepare('DELETE FROM free_claims'),

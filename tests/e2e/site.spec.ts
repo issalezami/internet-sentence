@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Requests to outside hosts (Creem, fonts, Turnstile) fail in an offline test run; only our own errors count.
+// Requests to outside hosts (fonts, Turnstile) fail in an offline test run; only our own errors count.
 function ownErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -24,15 +24,19 @@ test('home page loads without errors and shows the sentence', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-test('back from the Creem checkout: the address bar is cleaned and the page waits for the word', async ({ page }) => {
+test('everything is free: one card, no prices, no pricing page', async ({ page }) => {
   const errors = ownErrors(page);
-  const id = 'ab'.repeat(16);
-  const asked: string[] = [];
-  page.on('request', (r) => { if (r.url().includes('/api/orders/')) asked.push(r.url()); });
-  await page.goto(`/?lang=en&paid=${id}&checkout_id=ch_1&order_id=ord_1&signature=x`);
-  await expect(page).toHaveURL(/\/\?lang=en$/);
-  await expect(page.locator('#err')).toBeVisible();
-  await expect.poll(() => asked.some((u) => u.endsWith(`/api/orders/${id}`))).toBe(true);
+  await page.goto('/?lang=en');
+  await expect(page.locator('#tiers .gift.free')).toBeVisible();
+  await expect(page.locator('#tiers [data-tier]')).toHaveCount(0);
+  await expect(page.locator('#addBtn')).toContainText('free');
+  await expect(page.locator('body')).not.toContainText('$5');
+  await expect(page.locator('body')).not.toContainText('$10');
+  await expect(page.locator('footer a[href*="pricing"], footer a[href*="refund"]')).toHaveCount(0);
+  await page.goto('/pricing');
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  await page.goto('/ar/refund');
+  await expect(page).toHaveURL(/\/ar\/terms$/);
   expect(errors).toEqual([]);
 });
 
@@ -69,7 +73,7 @@ test('the enforced security policy blocks nothing the pages need', async ({ page
     (window as any).__csp = [];
     document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
   });
-  for (const path of ['/?lang=en', '/ar/', '/sentence', '/pricing', '/ar/terms', '/admin']) {
+  for (const path of ['/?lang=en', '/ar/', '/sentence', '/privacy', '/ar/terms', '/admin']) {
     await page.goto(path);
     await page.waitForLoadState('load');
     await page.waitForTimeout(400);
@@ -115,6 +119,13 @@ test('a free word lands, and another open page sees it live', async ({ browser }
   expect(seenAfter).toBeLessThan(2_500);
   // The count on the watcher comes from the server: one word, not two.
   await expect(watcher.locator('#gCount')).toHaveText('1');
+  // The writer's device has used its word: the card says so and the form is closed, also after a reload.
+  await expect(writer.locator('#tiers .gift.done')).toBeVisible();
+  await expect(writer.locator('#addBtn')).toBeHidden();
+  await expect(writer.locator('#word')).toBeDisabled();
+  await writer.reload();
+  await expect(writer.locator('#tiers .gift.done')).toBeVisible();
+  await expect(writer.locator('#word')).toBeDisabled();
   expect(errors).toEqual([]);
 });
 
