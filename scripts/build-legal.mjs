@@ -95,7 +95,7 @@ ${alternates}
 </head>
 <body>
 <header><div class="bar"><a class="brand" href="${lang === 'en' ? '/' : `/${lang}/`}" dir="ltr"><span class="logo" aria-hidden="true">Aa</span>THE INTERNET SENTENCE</a>
-<label class="lang"><span class="sr">Language</span><select onchange="location.href=this.value">${options}</select></label></div></header>
+<label class="lang"><span class="sr">Language</span><select data-nav>${options}</select></label></div></header>
 <main>
 <p><a href="${lang === 'en' ? '/' : `/${lang}/`}">${esc(ui.back)}</a></p>
 <h1>${esc(ui[page])}</h1>

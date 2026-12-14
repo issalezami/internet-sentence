@@ -2,7 +2,7 @@
 import { changesSince, current, nextNumber, overview, refreshCaches, sentenceChunk, stats } from '../cache';
 import { FREE_PER_IP_PER_DAY, FREE_TIER, WORD_COLS, visitorCountry } from '../config';
 import type { Env } from '../env';
-import { HttpError, json, now, randomId, sha256 } from '../http';
+import { HttpError, checkOrigin, json, now, randomId, readJson, readText, sha256 } from '../http';
 import { parseWordInput } from '../moderation';
 import { NEXT_PLAIN } from '../numbering';
 import { REF_SQL, parseRef } from '../partners';
@@ -13,6 +13,9 @@ import { deviceCookie, deviceHash, freeUsed, limit, readDevice, requireHuman } f
 export async function wordRoutes(req: Request, env: Env, url: URL, path: string, method: string): Promise<Response | null> {
   if (method === 'GET' && path === '/online') {
     if (req.headers.get('upgrade') !== 'websocket') throw new HttpError(426, 'websocket_only');
+    // Only this site's pages may join the counter (other sites could otherwise inflate it), a few times a minute.
+    checkOrigin(req, url, true);
+    await limit(env.RL_LOOKUP, `ws:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
     return env.PRESENCE.get(env.PRESENCE.idFromName('global')).fetch(req);
   }
 
@@ -30,9 +33,8 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
   // A free normal word: one per device, a few per network per day, and a human check.
   if (method === 'POST' && path === '/free') {
     await limit(env.RL_WRITE, `free:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
-    const origin = req.headers.get('origin');
-    if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
-    const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    checkOrigin(req, url);
+    const body = ((await readJson(req)) ?? {}) as Record<string, unknown>;
     const input = parseWordInput({ ...body, tier: FREE_TIER, country: visitorCountry(req) }, true);
     const dev = readDevice(req);
     if (!dev.known) throw new HttpError(400, 'no_device'); // the page sets the cookie via /api/config first
@@ -86,7 +88,7 @@ export async function wordRoutes(req: Request, env: Env, url: URL, path: string,
   // Content-Security-Policy-Report-Only (public/_headers): what the policy would have blocked, for the logs.
   if (method === 'POST' && path === '/csp-report') {
     await limit(env.RL_LOOKUP, `csp:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
-    const text = (await req.text()).slice(0, 4000);
+    const text = await readText(req, 8 * 1024);
     console.warn('csp-report', text);
     return new Response(null, { status: 204 });
   }

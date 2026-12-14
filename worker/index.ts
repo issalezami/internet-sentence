@@ -38,6 +38,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    // Plain http goes to https (Cloudflare's "Always Use HTTPS" does the same for the static pages).
+    if (url.protocol === 'http:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
     try {
       if (url.pathname.startsWith('/api/')) return await api(req, env, url);
       const share = /^\/w\/(\d{1,12})$/.exec(url.pathname);

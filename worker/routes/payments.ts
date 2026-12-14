@@ -2,7 +2,7 @@
 import { refreshCaches, totalWords } from '../cache';
 import { MAX_ORDERS_PER_10_MIN, visitorCountry } from '../config';
 import type { Env } from '../env';
-import { HttpError, json, now, randomId, sha256 } from '../http';
+import { HttpError, MAX_WEBHOOK_BODY, checkOrigin, json, now, randomId, readJson, readText, sha256 } from '../http';
 import { parseWordInput } from '../moderation';
 import { REF_SQL, parseRef } from '../partners';
 import { createCheckout, handleCreemEvent, paymentsReady, verifyCreem } from '../payments';
@@ -12,9 +12,8 @@ export async function paymentRoutes(req: Request, env: Env, url: URL, path: stri
   // Checkout step 1: save a pending order and open a Creem checkout for it; the browser goes there.
   if (method === 'POST' && path === '/orders') {
     await limit(env.RL_WRITE, `orders:${req.headers.get('cf-connecting-ip') ?? 'unknown'}`);
-    const origin = req.headers.get('origin');
-    if (origin && new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
-    const raw = await req.json().catch(() => null);
+    checkOrigin(req, url);
+    const raw = await readJson(req);
     const input = parseWordInput({ ...((raw as object | null) ?? {}), country: visitorCountry(req) });
     if (!paymentsReady(env)) throw new HttpError(503, 'payments_not_configured');
     const site = env.SITE_URL || url.origin;
@@ -67,7 +66,7 @@ export async function paymentRoutes(req: Request, env: Env, url: URL, path: stri
 
   // Creem → us. Signed; the order is only completed if the product matches its tier.
   if (method === 'POST' && path === '/creem/webhook') {
-    const raw = await req.text();
+    const raw = await readText(req, MAX_WEBHOOK_BODY);
     if (!(await verifyCreem(env, req.headers.get('creem-signature'), raw))) throw new HttpError(401, 'invalid_signature');
     let event: unknown;
     try { event = JSON.parse(raw); } catch { throw new HttpError(400, 'bad_json'); }

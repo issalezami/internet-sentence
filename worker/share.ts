@@ -17,5 +17,8 @@ export async function sharePage(env: Env, n: number, url: URL): Promise<Response
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><meta name="twitter:image" content="${site}/og.png"><meta name="twitter:image:alt" content="The whole world is writing one sentence">
 <meta http-equiv="refresh" content="0; url=/sentence#${w.number}"></head><body style="background:#16140F;color:#F1EADB;font-family:system-ui">
 <p><a href="/sentence#${w.number}" style="color:#F2C14E">${title}</a></p></body></html>`;
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-robots-tag': 'noindex, follow' } });
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-robots-tag': 'noindex, follow',
+    // No scripts on this page at all; it only redirects to the sentence.
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' } });
 }

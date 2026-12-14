@@ -18,6 +18,7 @@ export default defineConfig(async () => {
             CREEM_PRODUCT_10: 'prod_test_10',
             CREEM_API_KEY: 'creem_test_key',
             CREEM_WEBHOOK_SECRET: 'test-webhook-secret',
+            TURNSTILE_OPTIONAL: '1',   // tests run without Turnstile; production refuses free words instead
             IP_SALT: 'test-ip-salt',
             ADMIN_PAGE_PASSWORD: 'test-admin-password',
             SITE_URL: 'https://theinternetsentence.xyz',

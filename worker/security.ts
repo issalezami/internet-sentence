@@ -1,7 +1,7 @@
 // Devices, the human check (Turnstile) and the admin password.
 import { DEVICE_COOKIE } from './config';
 import type { Env } from './env';
-import { HttpError, json, now, randomId, safeEqual, sha256 } from './http';
+import { HttpError, checkOrigin, json, now, randomId, readJson, safeEqual, sha256 } from './http';
 
 // ───────────── devices & bot check ─────────────
 // A random ID in an HttpOnly cookie identifies "this device" for the free word. We store only a
@@ -62,9 +62,8 @@ export async function adminLogin(env: Env, req: Request, url: URL): Promise<Resp
   const ipHash = await ipHashOf(env, req);
   const fails = await failCount(env, ipHash);
   if (fails >= ADMIN_MAX_FAILS) throw new HttpError(429, 'locked');
-  const origin = req.headers.get('origin');
-  if (!origin || new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
-  const body = (await req.json().catch(() => ({}))) as { password?: unknown };
+  checkOrigin(req, url, true);
+  const body = ((await readJson(req)) ?? {}) as { password?: unknown };
   const pw = adminPassword(env);
   if (pw.length < 12) throw new HttpError(401, 'admin_not_configured');
   if (typeof body.password !== 'string' || !safeEqual(body.password, pw)) {
@@ -97,8 +96,7 @@ export async function requireAdmin(env: Env, req: Request, url: URL): Promise<Ad
       .bind(sessionHash, now()).first<{ csrf_hash: string }>();
     if (!s) throw new HttpError(401, 'session_expired');
     if (write) {
-      const origin = req.headers.get('origin');
-      if (!origin || new URL(origin).host !== url.host) throw new HttpError(403, 'bad_origin');
+      checkOrigin(req, url, true);
       const csrf = req.headers.get('x-csrf') ?? '';
       if (!csrf || !safeEqual(await sha256(csrf), s.csrf_hash)) throw new HttpError(403, 'bad_csrf');
     }
@@ -119,7 +117,8 @@ export async function requireAdmin(env: Env, req: Request, url: URL): Promise<Ad
 export function configChecks(env: Env) {
   const set = (v: unknown) => typeof v === 'string' && v.length > 0;
   return [
-    { key: 'TURNSTILE_SECRET', ok: set(env.TURNSTILE_SECRET), note: 'Secret: the human check for free words and gifts' },
+    { key: 'TURNSTILE_SECRET', ok: set(env.TURNSTILE_SECRET), note: 'Secret: the human check; without it free words and gifts are refused' },
+    { key: 'TURNSTILE_OPTIONAL', ok: env.TURNSTILE_OPTIONAL !== '1', note: 'development only: delete it from Cloudflare (it switches the human check off)' },
     { key: 'TURNSTILE_SITE_KEY', ok: set(env.TURNSTILE_SITE_KEY), note: 'Text: public key of the Turnstile widget' },
     { key: 'CREEM_API_KEY', ok: set(env.CREEM_API_KEY), note: 'Secret: Creem API key (opens checkouts)' },
     { key: 'CREEM_LIVE', ok: set(env.CREEM_API_KEY) && !env.CREEM_API_KEY!.startsWith('creem_test_'), note: 'a live Creem key for real payments (creem_test_ is test mode)' },

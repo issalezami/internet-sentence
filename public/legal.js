@@ -11,3 +11,11 @@ fetch('/api/config')
     });
   })
   .catch(() => {});
+
+// Language menu: open the same page in the chosen language. (Not an inline onchange="…": the
+// Content-Security-Policy only runs scripts from files on this site.)
+document.querySelectorAll('select[data-nav]').forEach((sel) => {
+  sel.addEventListener('change', () => {
+    if (sel.value.startsWith('/')) location.href = sel.value;
+  });
+});

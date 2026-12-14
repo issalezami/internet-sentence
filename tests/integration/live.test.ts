@@ -5,7 +5,7 @@ import { SELF } from 'cloudflare:test';
 import { SITE, browser, resetSentence } from './helpers';
 
 async function openSocket() {
-  const r = await SELF.fetch(`${SITE}/api/online`, { headers: { upgrade: 'websocket' } });
+  const r = await SELF.fetch(`${SITE}/api/online`, { headers: { upgrade: 'websocket', origin: SITE } });   // browsers always send Origin
   expect(r.status).toBe(101);
   const ws = r.webSocket!;
   ws.accept();

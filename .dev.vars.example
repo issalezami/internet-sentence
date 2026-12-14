@@ -5,6 +5,8 @@ CREEM_PRODUCT_10=
 ADMIN_TOKEN=
 IP_SALT=
 CONTACT_EMAIL=
-# Optional locally. Without these the free-word bot check is skipped.
+# Locally you may leave these empty and set TURNSTILE_OPTIONAL=1 (never in Cloudflare: production refuses
+# free words when TURNSTILE_SECRET is missing).
+TURNSTILE_OPTIONAL=1
 TURNSTILE_SITE_KEY=
 TURNSTILE_SECRET=

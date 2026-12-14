@@ -4,3 +4,10 @@ node_modules/
 test-results/
 playwright-report/
 .perf/
+# Secrets never go in the repo (they live in Cloudflare as type Secret). Examples are fine.
+.env
+.env.*
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key

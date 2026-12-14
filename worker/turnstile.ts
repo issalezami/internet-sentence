@@ -24,7 +24,13 @@ function hosts(env: Env) {
 
 /** Throws bot_check with the problem codes (e.g. invalid-input-secret, bad-hostname), so a failure can be told apart. */
 export async function requireHuman(env: Env, token: unknown, ip: string) {
-  if (!env.TURNSTILE_SECRET) return;
+  if (!env.TURNSTILE_SECRET) {
+    // Fail closed: a missing secret must not let bots write words. Only local development and tests,
+    // which set TURNSTILE_OPTIONAL=1, run without the check.
+    if (env.TURNSTILE_OPTIONAL === '1') return;
+    console.error('TURNSTILE_SECRET is not set: free words and gifts are refused');
+    throw new HttpError(503, 'bot_check_unavailable');
+  }
   const codes = await turnstileErrors(env, token, ip);
   if (codes) { console.warn('turnstile failed', codes); throw new HttpError(403, 'bot_check', codes); }
 }

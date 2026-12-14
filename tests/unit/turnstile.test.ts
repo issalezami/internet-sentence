@@ -16,3 +16,14 @@ describe('Turnstile answer check', () => {
     expect(siteverifyProblems({ success: false, 'error-codes': ['timeout-or-duplicate'] }, [], 'add_word')).toEqual(['timeout-or-duplicate']);
   });
 });
+
+describe('without a Turnstile secret', () => {
+  it('free words are refused (503), so a lost secret cannot open the door to bots', async () => {
+    const { requireHuman } = await import('../../worker/turnstile');
+    await expect(requireHuman({} as any, 'token', '203.0.113.1')).rejects.toMatchObject({ status: 503, message: 'bot_check_unavailable' });
+  });
+  it('local development and tests may skip it only when TURNSTILE_OPTIONAL=1 says so', async () => {
+    const { requireHuman } = await import('../../worker/turnstile');
+    await expect(requireHuman({ TURNSTILE_OPTIONAL: '1' } as any, undefined, '127.0.0.1')).resolves.toBeUndefined();
+  });
+});

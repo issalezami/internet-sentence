@@ -21,13 +21,15 @@
 - **أسرار (Secret):**
   - `CREEM_API_KEY` (مفتاح يبدأ بـ `creem_test_` = وضع الاختبار)
   - `CREEM_WEBHOOK_SECRET`
-  - `TURNSTILE_SECRET`
+  - `TURNSTILE_SECRET` (بدونه تُرفض الكلمات المجانية والهدايا)
   - `IP_SALT` (32 حرفاً عشوائياً أو أكثر)
   - `ADMIN_PAGE_PASSWORD` (16 حرفاً أو أكثر)
 - **نصوص عامة (Text):**
   - `CREEM_PRODUCT_5`
   - `CREEM_PRODUCT_10`
   - `TURNSTILE_SITE_KEY`
+- **لا تضف أبدًا في Cloudflare:** `TURNSTILE_OPTIONAL` (للتطوير المحلي فقط، يوقف التحقق البشري).
+- **في لوحة Cloudflare:** SSL/TLS → Edge Certificates → **Always Use HTTPS** مفعّل، ووضع التشفير **Full (strict)**.
   - `SITE_URL`
   - `CONTACT_EMAIL`
 - **يُحذف:** `ADMIN_TOKEN`، وهو الاسم القديم لكلمة مرور الإدارة، وكل متغيرات `PADDLE_*` بعد الانتقال إلى Creem.

@@ -109,3 +109,44 @@ describe('configuration check', () => {
     expect(JSON.stringify(r)).not.toContain('test-webhook-secret');
   });
 });
+
+describe('hardening (security review, Dec 2026)', () => {
+  it('plain http is sent to https', async () => {
+    const r = await SELF.fetch('http://theinternetsentence.xyz/api/stats?x=1', { redirect: 'manual' });
+    expect(r.status).toBe(301);
+    expect(r.headers.get('location')).toBe('https://theinternetsentence.xyz/api/stats?x=1');
+  });
+
+  it('an "Origin: null" request is refused cleanly, not answered with a server error', async () => {
+    for (const path of ['/api/free', '/api/orders', '/api/invite/redeem', '/api/admin/login']) {
+      const r = await SELF.fetch(SITE + path, { method: 'POST', headers: { origin: 'null', 'content-type': 'application/json' }, body: '{}' });
+      expect(r.status, path).toBe(403);
+    }
+  });
+
+  it('oversized bodies are refused before they are read', async () => {
+    const big = JSON.stringify({ word: 'x', pad: 'a'.repeat(70_000) });
+    for (const path of ['/api/free', '/api/orders', '/api/creem/webhook', '/api/csp-report', '/api/hit']) {
+      const r = await SELF.fetch(SITE + path, { method: 'POST', headers: { origin: SITE, 'content-type': 'application/json', 'creem-signature': 'x' }, body: big });
+      expect(r.status, path).toBe(413);
+    }
+  });
+
+  it('the live counter only accepts this site\'s pages', async () => {
+    const r = await SELF.fetch(`${SITE}/api/online`, { headers: { upgrade: 'websocket', origin: 'https://evil.example' } });
+    expect(r.status).toBe(403);
+  });
+});
+
+describe('response headers', () => {
+  it('API replies are never sniffed as another type and carry no CORS permission', async () => {
+    const r = await SELF.fetch(`${SITE}/api/stats`, { headers: { origin: 'https://evil.example' } });
+    expect(r.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(r.headers.get('access-control-allow-origin')).toBeNull();
+  });
+  it('the /w/ share page may run no scripts', async () => {
+    await seedWords([{ number: 1, word: 'peace' }]);
+    const r = await SELF.fetch(`${SITE}/w/1`);
+    expect(r.headers.get('content-security-policy')).toContain("default-src 'none'");
+  });
+});

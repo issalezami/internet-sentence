@@ -62,6 +62,29 @@ test('/ar/ opens in Arabic, and choosing another language moves the address with
   expect(errors).toEqual([]);
 });
 
+test('the enforced security policy blocks nothing the pages need', async ({ page }) => {
+  const head = await page.request.get('/');
+  expect(head.headers()['content-security-policy']).toContain("default-src 'self'");
+  await page.addInitScript(() => {
+    (window as any).__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  for (const path of ['/?lang=en', '/ar/', '/sentence', '/pricing', '/ar/terms', '/admin']) {
+    await page.goto(path);
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(400);
+    // Google Fonts can't be reached from the test machine; that is a network failure, not a policy block.
+    const blocked = (await page.evaluate(() => (window as any).__csp as string[])).filter((v) => !v.includes('fonts.g'));
+    expect(blocked, path).toEqual([]);
+    // the theme script inside the page ran (allowed by its hash)
+    if (path !== '/admin') expect(await page.evaluate(() => document.documentElement.dataset.theme), path).toMatch(/^(night|paper)$/);
+  }
+  // the legal pages' language menu still works without an inline handler
+  await page.goto('/ar/terms');
+  await page.locator('select[data-nav]').selectOption({ index: 0 });
+  await expect(page).not.toHaveURL(/\/ar\/terms$/);
+});
+
 test('two words are refused while typing, not joined', async ({ page }) => {
   await page.goto('/?lang=en');
   await page.fill('#word', 'two words');
