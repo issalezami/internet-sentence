@@ -991,3 +991,11 @@ function setupMotion() {
   schedulePoll();
   setInterval(() => { if (!document.hidden) loadStats(); }, 30000);
 })();
+
+// ───────── share and "why" windows (landscape screens; on phones both sections sit in the page) ─────────
+for (const [btn, dlg] of [['shareOpen', 'shareDlg'], ['whyOpen', 'whyDlg']]) {
+  const d = $(dlg);
+  $(btn).addEventListener('click', () => { if (!d.open) { try { d.showModal(); } catch { d.setAttribute('open', ''); } } });
+  d.querySelector('.paneX').addEventListener('click', () => d.close());
+  d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); });
+}

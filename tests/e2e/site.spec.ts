@@ -222,32 +222,57 @@ test.describe('the smiling globe', () => {
   });
 });
 
-test.describe('page layout on phones and desktops', () => {
-  for (const [w, h, lang] of [[390, 844, 'en'], [390, 844, 'ar'], [1366, 768, 'en'], [1920, 1080, 'ar']] as const) {
-    test(`${w}×${h} ${lang}: no sideways scroll, headline and "add your word" in the first screen, readable text`, async ({ browser }) => {
+const smallestText = () => {
+  let min = 99;
+  for (const el of document.querySelectorAll('main *, header *, footer *')) {
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    if (el.closest('.globe-tag, .float, .stash, .fl, [hidden]')) continue;   // .fl: the small flag beside each word
+    min = Math.min(min, parseFloat(getComputedStyle(el).fontSize));
+  }
+  return min;
+};
+
+test.describe('one screen on landscape desktops', () => {
+  for (const [w, h, lang] of [[1280, 720, 'ar'], [1366, 768, 'en'], [1440, 900, 'ar'], [1920, 1080, 'en']] as const) {
+    test(`${w}×${h} ${lang}: no page scrolling, every part in view, readable text`, async ({ browser }) => {
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       await page.goto(`/?lang=${lang}`);
       await expect(page.locator('.globe-tag').first()).toBeVisible({ timeout: 10_000 });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
-      for (const sel of ['h1', '.go']) {
+      const m = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth }));
+      expect(m.h).toBeLessThanOrEqual(h);
+      expect(m.w).toBeLessThanOrEqual(w);
+      for (const sel of ['h1', '#planet', '#sentenceBox', '#goal', '#word', '#addBtn', '#shareOpen', 'footer']) {
         const box = (await page.locator(sel).boundingBox())!;
+        expect(box, sel).not.toBeNull();
+        expect(box.y, sel).toBeGreaterThanOrEqual(0);
         expect(box.y + box.height, sel).toBeLessThanOrEqual(h);
       }
-      // the button in the first screen leads to the form
+      expect(await page.evaluate(smallestText)).toBeGreaterThanOrEqual(14);
+      // sharing and "why" open as windows from the header
+      await page.click('#shareOpen');
+      await expect(page.locator('#share')).toBeVisible();
+      await page.click('#shareDlg .paneX');
+      await expect(page.locator('#share')).toBeHidden();
+      await page.click('#whyOpen');
+      await expect(page.locator('#whyDlg .why')).toBeVisible();
+      await page.close();
+    });
+  }
+
+  for (const lang of ['en', 'ar']) {
+    test(`phones (${lang}) keep the long page: no sideways scroll, readable text, share and why in the page`, async ({ browser }) => {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      await page.goto(`/?lang=${lang}`);
+      await expect(page.locator('.globe-tag').first()).toBeVisible({ timeout: 10_000 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(844);
+      await expect(page.locator('#shareOpen')).toBeHidden();
       await page.click('.go');
       await expect(page.locator('#word')).toBeInViewport();
-      // body text is 18px; nothing visible on the page is smaller than 14px
-      const smallest = await page.evaluate(() => {
-        let min = 99;
-        for (const el of document.querySelectorAll('main *, header *, footer *')) {
-          if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
-          const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
-          if (el.closest('.globe-tag, .float, .stash, .fl, [hidden]')) continue;   // .fl: the small flag beside each word
-          min = Math.min(min, parseFloat(getComputedStyle(el).fontSize));
-        }
-        return min;
-      });
-      expect(smallest).toBeGreaterThanOrEqual(14);
+      await page.locator('#share').scrollIntoViewIfNeeded();
+      await expect(page.locator('#share')).toBeVisible();
+      expect(await page.evaluate(smallestText)).toBeGreaterThanOrEqual(14);
       await page.close();
     });
   }
@@ -274,6 +299,7 @@ test('after a word lands, a personal card offers itself; sharing is the visitor�
   // nothing happens unless asked: "Not now" closes it, "My card" brings it back
   await page.click('#cardLater');
   await expect(dlg).toBeHidden();
+  if (await page.locator('#shareOpen').isVisible()) await page.click('#shareOpen');   // on wide screens "My card" sits in the share window
   await page.click('#simgShare');
   await expect(dlg).toBeVisible();
   expect(errors).toEqual([]);
