@@ -952,7 +952,7 @@ function setupMotion() {
   }
   if (REDUCED || !matchMedia('(pointer: fine)').matches) return;
   // Desktop: cards tilt towards the mouse in 3D.
-  document.querySelectorAll('.tilt, .card, .share').forEach((el) => {
+  document.querySelectorAll('.tilt, .share').forEach((el) => {
     el.classList.add('tilt');
     el.addEventListener('pointermove', (e) => {
       const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;

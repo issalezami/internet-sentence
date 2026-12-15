@@ -52,7 +52,7 @@ test('search engines get the text without running scripts: / in English, /ar/ in
   expect(ar).toContain('<html lang="ar">');
   expect(ar).toContain('<link rel="canonical" href="https://theinternetsentence.xyz/ar/">');
   expect(ar).toContain('<meta name="twitter:title" content="العالم كله يكتب جملة واحدة">');
-  expect(ar).toContain('<span id="h1a" style="all:unset">العالم كله</span>');
+  expect(ar).toContain('<span id="h1a">العالم كله</span>');
 });
 
 test('/ar/ opens in Arabic, and choosing another language moves the address with it', async ({ page }) => {
@@ -222,32 +222,35 @@ test.describe('the smiling globe', () => {
   });
 });
 
-test.describe('one screen on landscape desktops', () => {
-  for (const [w, h, lang] of [[1440, 900, 'en'], [1366, 657, 'en'], [1920, 1080, 'ar'], [1280, 720, 'ar']] as const) {
-    test(`${w}×${h} ${lang}: nothing below the fold, the key parts in view`, async ({ browser }) => {
+test.describe('page layout on phones and desktops', () => {
+  for (const [w, h, lang] of [[390, 844, 'en'], [390, 844, 'ar'], [1366, 768, 'en'], [1920, 1080, 'ar']] as const) {
+    test(`${w}×${h} ${lang}: no sideways scroll, headline and "add your word" in the first screen, readable text`, async ({ browser }) => {
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       await page.goto(`/?lang=${lang}`);
       await expect(page.locator('.globe-tag').first()).toBeVisible({ timeout: 10_000 });
-      const m = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth }));
-      expect(m.h).toBeLessThanOrEqual(h);
-      expect(m.w).toBeLessThanOrEqual(w);
-      for (const sel of ['h1', '#planet', '#sentenceBox', '#goal', '#word', '#addBtn', '#share', 'footer']) {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+      for (const sel of ['h1', '.go']) {
         const box = (await page.locator(sel).boundingBox())!;
-        expect(box, sel).not.toBeNull();
-        expect(box.y, sel).toBeGreaterThanOrEqual(0);
-        expect(box.y + Math.min(box.height, 30), sel).toBeLessThanOrEqual(h);
+        expect(box.y + box.height, sel).toBeLessThanOrEqual(h);
       }
+      // the button in the first screen leads to the form
+      await page.click('.go');
+      await expect(page.locator('#word')).toBeInViewport();
+      // body text is 18px; nothing visible on the page is smaller than 14px
+      const smallest = await page.evaluate(() => {
+        let min = 99;
+        for (const el of document.querySelectorAll('main *, header *, footer *')) {
+          if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+          const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+          if (el.closest('.globe-tag, .float, .stash, .fl, [hidden]')) continue;   // .fl: the small flag beside each word
+          min = Math.min(min, parseFloat(getComputedStyle(el).fontSize));
+        }
+        return min;
+      });
+      expect(smallest).toBeGreaterThanOrEqual(14);
       await page.close();
     });
   }
-
-  test('phones keep the long page', async ({ browser }) => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await page.goto('/?lang=ar');
-    await expect(page.locator('#addBtn')).toBeAttached();
-    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(844);
-    await page.close();
-  });
 });
 
 test('after a word lands, a personal card offers itself; sharing is the visitor’s choice', async ({ page }) => {
